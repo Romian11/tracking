@@ -5,7 +5,7 @@ import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
 import startOfWeek from 'date-fns/startOfWeek';
 import startOfMonth from 'date-fns/startOfMonth';
-import { TrendingDown, TrendingUp, ChevronRight, AlertTriangle, Loader2, Database, ShieldCheck, Tag } from 'lucide-react';
+import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, ShieldCheck, Tag } from 'lucide-react';
 import { BackgroundService } from '../services/androidSystem';
 
 interface DashboardProps {
@@ -19,10 +19,11 @@ interface DashboardProps {
   onViewUncategorized: () => void;
   privacyMode: boolean;
   smsPermission: boolean;
+  includeSavings: boolean;
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ 
-  transactions, categories, budgets, onScanInbox, isScanning, onManualEntry, uncategorizedCount, onViewUncategorized, privacyMode, smsPermission
+  transactions, categories, budgets, onScanInbox, isScanning, onManualEntry, uncategorizedCount, onViewUncategorized, privacyMode, smsPermission, includeSavings
 }) => {
   const [budgetTab, setBudgetTab] = useState<'weekly' | 'monthly'>('weekly');
   
@@ -32,22 +33,39 @@ const Dashboard: React.FC<DashboardProps> = ({
   const monthlyTxs = useMemo(() => transactions.filter(t => t.timestamp >= monthStart.getTime()), [transactions, monthStart]);
   const weeklyTxs = useMemo(() => transactions.filter(t => t.timestamp >= weekStart.getTime()), [transactions, weekStart]);
 
-  const stats = useMemo(() => ({
-    income: monthlyTxs.filter(t => t.type === 'Credit').reduce((s, t) => s + t.amount, 0),
-    expense: monthlyTxs.filter(t => t.type === 'Debit').reduce((s, t) => s + t.amount, 0),
-  }), [monthlyTxs]);
+  const stats = useMemo(() => {
+    const calc = (txs: Transaction[], type: 'Debit' | 'Credit') => {
+      return txs
+        .filter(t => {
+          if (t.type !== type) return false;
+          if (t.isExcluded) return false;
+          // Logic: Exclude savings by default unless toggle is on
+          if (type === 'Debit' && t.categoryId === 'cat_savings' && !includeSavings) return false;
+          return true;
+        })
+        .reduce((s, t) => s + t.amount, 0);
+    };
+
+    return {
+      income: calc(monthlyTxs, 'Credit'),
+      expense: calc(monthlyTxs, 'Debit'),
+    };
+  }, [monthlyTxs, includeSavings]);
 
   const displayedBudgets = useMemo(() => {
     const periodTxs = budgetTab === 'weekly' ? weeklyTxs : monthlyTxs;
     return budgets.map(b => {
       const cat = categories.find(c => c.id === b.categoryId);
-      const spent = periodTxs.filter(t => t.categoryId === b.categoryId && t.type === 'Debit').reduce((s, t) => s + t.amount, 0);
+      const spent = periodTxs
+        .filter(t => t.categoryId === b.categoryId && t.type === 'Debit' && !t.isExcluded)
+        .reduce((s, t) => s + t.amount, 0);
       const limit = budgetTab === 'weekly' ? b.weeklyLimit : b.monthlyLimit;
       return { ...b, cat, spent, currentLimit: limit };
     }).filter(b => b.cat && b.currentLimit);
   }, [budgets, categories, weeklyTxs, monthlyTxs, budgetTab]);
 
-  const mask = (val: number) => privacyMode ? '•••••' : `₹${val.toLocaleString('en-IN')}`;
+  // Masking with asterisks as requested
+  const mask = (val: number) => privacyMode ? '₹****' : `₹${val.toLocaleString('en-IN')}`;
 
   return (
     <div className="p-4 space-y-6">

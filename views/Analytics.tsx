@@ -12,39 +12,56 @@ import {
   ResponsiveContainer, 
   Cell
 } from 'recharts';
-import startOfWeek from 'date-fns/startOfWeek';
-import startOfMonth from 'date-fns/startOfMonth';
-import subMonths from 'date-fns/subMonths';
+import {startOfMonth} from 'date-fns/startOfMonth';
 import { TrendingUp, TrendingDown, ArrowRightLeft } from 'lucide-react';
 
 interface AnalyticsProps {
   transactions: Transaction[];
   categories: Category[];
   privacyMode: boolean;
+  includeSavings: boolean;
 }
 
-const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacyMode }) => {
+const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacyMode, includeSavings }) => {
   const now = new Date();
   const monthStart = startOfMonth(now);
 
   const stats = useMemo(() => {
-    const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime());
-    const income = monthTxs.filter(t => t.type === 'Credit').reduce((s, t) => s + t.amount, 0);
-    const expense = monthTxs.filter(t => t.type === 'Debit').reduce((s, t) => s + t.amount, 0);
+    const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime() && !t.isExcluded);
+    
+    const calc = (txs: Transaction[], type: 'Debit' | 'Credit') => {
+      return txs
+        .filter(t => {
+          if (t.type !== type) return false;
+          // Logic: Filter out savings by default
+          if (type === 'Debit' && t.categoryId === 'cat_savings' && !includeSavings) return false;
+          return true;
+        })
+        .reduce((s, t) => s + t.amount, 0);
+    };
+
+    const income = calc(monthTxs, 'Credit');
+    const expense = calc(monthTxs, 'Debit');
     return { income, expense, balance: income - expense };
-  }, [transactions, monthStart]);
+  }, [transactions, monthStart, includeSavings]);
 
   const debitChartData = useMemo(() => {
-    const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime() && t.type === 'Debit');
+    const monthTxs = transactions.filter(t => 
+      t.timestamp >= monthStart.getTime() && 
+      t.type === 'Debit' && 
+      !t.isExcluded &&
+      (includeSavings || t.categoryId !== 'cat_savings')
+    );
+
     return categories.map(cat => ({
       name: cat.name,
       amount: monthTxs.filter(t => t.categoryId === cat.id).reduce((s, t) => s + t.amount, 0),
       color: cat.color
     })).filter(d => d.amount > 0).sort((a, b) => b.amount - a.amount);
-  }, [transactions, categories, monthStart]);
+  }, [transactions, categories, monthStart, includeSavings]);
 
   const creditChartData = useMemo(() => {
-    const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime() && t.type === 'Credit');
+    const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime() && t.type === 'Credit' && !t.isExcluded);
     const uncategorizedAmount = monthTxs.filter(t => !t.categoryId).reduce((s, t) => s + t.amount, 0);
     const cats = categories.map(cat => ({
       name: cat.name,
@@ -58,11 +75,11 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
     return cats.sort((a, b) => b.amount - a.amount);
   }, [transactions, categories, monthStart]);
 
-  const mask = (val: number | string) => privacyMode ? '•••••' : `₹${val.toLocaleString()}`;
+  // Updated to use asterisks as requested
+  const mask = (val: number | string) => privacyMode ? '₹****' : `₹${val.toLocaleString()}`;
 
   return (
     <div className="p-4 space-y-6">
-      {/* Cash Flow Summary */}
       <section className="space-y-3">
         <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] uppercase tracking-[0.2em] px-1">Cash Flow (This Month)</h3>
         <MaterialCard className="p-6 bg-slate-900 text-white border-none shadow-xl">
@@ -83,7 +100,6 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
         </MaterialCard>
       </section>
 
-      {/* Expense Analytics */}
       <section className="space-y-4">
         <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] uppercase tracking-[0.2em] px-1 text-red-500">Expense Breakdown</h3>
         <MaterialCard className="h-56">
@@ -103,30 +119,9 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
         </MaterialCard>
       </section>
 
-      {/* Income Analytics */}
-      <section className="space-y-4">
-        <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] uppercase tracking-[0.2em] px-1 text-emerald-500">Income Sources</h3>
-        <div className="space-y-2">
-          {creditChartData.length === 0 ? (
-            <div className="p-10 text-center bg-white dark:bg-slate-900 rounded-3xl border border-dashed text-slate-300 text-xs">No income data</div>
-          ) : creditChartData.map(d => (
-            <div key={d.name} className="flex items-center justify-between p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
-                <span className="text-sm font-bold text-slate-700 dark:text-slate-200">{d.name}</span>
-              </div>
-              <div className="text-right">
-                <p className="text-sm font-black text-emerald-600">{mask(d.amount)}</p>
-                <p className="text-[9px] text-slate-400 font-bold uppercase">{stats.income > 0 ? Math.round((d.amount / stats.income) * 100) : 0}% of Income</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-      
       <div className="p-6 bg-slate-100 dark:bg-slate-900 rounded-3xl text-center pb-12">
         <p className="text-[9px] font-bold text-slate-400 uppercase mb-2 tracking-widest">Trust Metrics</p>
-        <p className="text-[10px] text-slate-500 leading-relaxed italic">All cash flow analysis is performed on-device. Your financial secrets stay with you.</p>
+        <p className="text-[10px] text-slate-500 leading-relaxed italic">All cash flow analysis is performed on-device. Excluded transactions are ignored in charts.</p>
       </div>
     </div>
   );

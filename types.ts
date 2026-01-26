@@ -25,6 +25,7 @@ export interface Transaction {
   source: TransactionSource;
   type: TransactionType;
   rawSms?: string;
+  isExcluded?: boolean; // New: allow users to ignore specific transactions in totals
 }
 
 export interface CategorizationRule {

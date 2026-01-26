@@ -23,6 +23,55 @@ export const UNCATEGORIZED_ID = 'uncategorized';
  */
 export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
 
+
+  // ======================
+  // FINANCE (ALL INSTRUMENTS & PLATFORMS)
+  // ======================
+  cat_finance: [
+    // LIC & Insurance
+    'lic', 'life insurance',
+    'insurance', 'insurance premium', 'policy',
+
+    // Investment instruments
+    'mutual fund', 'mf',
+    'investment', 'sip',
+    'equity investment',
+    'stocks', 'equity',
+    'brokerage', 'demat',
+
+    // Government & retirement instruments
+    'ppf', 'nps', 'epf',
+    'provident fund', 'pf',
+
+    // Investment platforms
+    'groww', 'zerodha', 'upstox',
+    'angel one', 'kuvera',
+    'indmoney', 'coin',
+
+    // Taxes
+    'income tax', 'gst',
+    'gst payment', 'tds',
+
+    // Loans & EMIs
+    'emi payment', 'loan payment',
+    'loan disbursement',
+    'home loan', 'car loan',
+    'education loan',
+
+    // Mandates & autopay
+    'autopay execution', 'mandate payment',
+
+    // Fees & penalties
+    'processing fee', 'late fee',
+    'penalty', 'charges',
+
+    // Banking terms
+    'credit card', 'debit card',
+    'bank charges'
+  ],
+  // ======================
+  // INCOME
+  // ======================
   cat_income: [
     // Salary & regular income
     'salary', 'payroll', 'stipend', 'pension',
@@ -40,79 +89,72 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'interest credited', 'interest paid',
     'dividend', 'divident',
 
-    // Misc income
+    // Generic income indicators
     'credited to your account', 'cr amount', 'income'
   ],
 
-  cat_savings: [
-    // Insurance & LIC
-    'lic', 'life insurance', 'insurance premium', 'policy',
-
-    // Deposits
-    'fixed deposit', 'fd', 'recurring deposit', 'rd',
-    'term deposit',
-
-    // Funds & investments
-    'mutual fund', 'mf', 'investment', 'sip',
-    'equity investment', 'autopay', 'mandate',
-
-    // Government schemes
-    'ppf', 'nps', 'epf', 'provident fund', 'pf',
-
-    // Platforms
-    'groww', 'zerodha', 'upstox', 'angel one',
-    'kuvera', 'indmoney', 'coin',
-
-    // Long-term savings
-    'retirement', 'wealth'
-  ],
-
+  // ======================
+  // FOOD
+  // ======================
   cat_food: [
     // Food delivery
-    'zomato', 'swiggy', 'eatclub', 'box8', 'fasos', 'behrouz',
-    'instamart', 'bbnow',
+    'zomato', 'swiggy', 'eatclub', 'box8',
+    'fasos', 'behrouz', 'instamart', 'bbnow',
 
     // Restaurants & dining
-    'restaur', 'restaurant', 'restro', 'dhaba', 'hotel',
-    'cafe', 'bistro', 'canteen', 'mess', 'tiffin',
+    'restaur', 'restaurant', 'restro', 'dhaba',
+    'hotel', 'cafe', 'bistro', 'canteen',
+    'mess', 'tiffin',
 
     // Generic food terms
-    'food', 'eat', 'dine', 'meal', 'lunch', 'dinner', 'breakfast',
+    'food', 'eat', 'dine', 'meal',
+    'lunch', 'dinner', 'breakfast', 'dosa',
 
     // Fast food chains
-    'burger', 'pizza', 'domino', 'lapino', 'kfc',
-    'mcd', 'mcdonald', 'subway',"sagar ratna", 'la pinoz',
+    'burger', 'pizza', 'domino', 'lapino',
+    'la pinoz', 'kfc', 'mcd', 'mcdonald',
+    'subway', 'sagar ratna',
 
     // Coffee & beverages
-    'starbucks', 'ccd', 'barista', 'dunkin', 'tea', 'coffee', 'juice',
+    'starbucks', 'ccd', 'barista',
+    'dunkin', 'tea', 'coffee', 'juice',
 
     // Indian snacks & sweets
-    'haldiram', 'bikaner', 'chaat', 'momo', 'wow momo',
+    'haldiram', 'bikaner', 'chaat',
+    'momo', 'wow momo',
     'sweet', 'sweets', 'mithai',
 
     // Bakery
     'bakery', 'bake', 'cake', 'pastry',
 
-    // Grocery quick-commerce (food focused)
+    // Grocery / quick commerce (food-heavy)
     'zepto', 'blinkit', 'bigbasket'
   ],
 
+  // ======================
+  // TRANSPORT
+  // ======================
   cat_transport: [
     // Cabs & autos
-    'uber', 'ola', 'rapido', 'auto', 'rickshaw', 'cab', 'taxi',
+    'uber', 'ola', 'rapido',
+    'rickshaw', 'cab', 'taxi',
 
     // Buses
-    'bus', 'volvo', 'ksrtc', 'tsrtc', 'bm tc', 'mtc',
+    'bus', 'volvo', 'ksrtc',
+    'tsrtc', 'bm tc', 'mtc',
 
     // Rail & metro
-    'irctc', 'railway', 'train', 'metro', 'dmrc',
+    'irctc', 'railway', 'train',
+    'metro', 'dmrc',
 
     // Flights
-    'indigo', 'air india', 'akasa', 'vistara', 'spicejet',
+    'indigo', 'air india', 'akasa',
+    'vistara', 'spicejet',
     'airway', 'airport',
 
     // Fuel
-    'petrol', 'diesel', 'fuel', 'shell', 'hpcl', 'bpcl', 'iocl',
+    'petrol', 'diesel', 'fuel',
+    'shell', 'hpcl', 'bpcl', 'iocl',
 
     // Tolls & parking
     'parking', 'park+', 'fastag', 'toll',
@@ -121,85 +163,107 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'service station', 'garage', 'workshop'
   ],
 
+  // ======================
+  // SHOPPING
+  // ======================
   cat_shopping: [
     // Fashion brands
-    'zudio', 'pantaloons', 'lifestyle', 'shoppers',
-    'max', 'zara', 'hm', 'h&m', 'westside', 'trends',
+    'zudio', 'pantaloons', 'lifestyle',
+    'shoppers', 'max', 'zara',
+    'hm', 'h&m', 'westside', 'trends',
 
     // E-commerce
-    'amazon', 'flipkart', 'myntra', 'ajio', 'meesho', 'snapdeal',
+    'amazon', 'flipkart', 'myntra',
+    'ajio', 'meesho', 'snapdeal',
 
     // Supermarkets
-    'dmart', 'reliance', 'reliance smart', 'more', 'spencer',
-    'mall', 'store', 'mart', 'supermarket',
+    'dmart', 'reliance',
+    'reliance smart', 'more',
+    'spencer', 'mall', 'store',
+    'mart', 'supermarket',
 
     // Electronics
-    'croma', 'reliance digital', 'poorvika', 'sangeetha',
-    'apple', 'samsung', 'oneplus', 'mi store',
+    'croma', 'reliance digital',
+    'poorvika', 'sangeetha',
+    'apple', 'samsung',
+    'oneplus', 'mi store',
 
     // Apparel / local
-    'saree', 'sarees', 'clothing', 'fashion', 'apparel'
+    'saree', 'sarees',
+    'clothing', 'fashion', 'apparel'
   ],
 
+  // ======================
+  // BILLS & SUBSCRIPTIONS
+  // ======================
   cat_bills: [
     // Mobile & telecom
-    'airtel', 'jio', 'vodafone', 'idea', 'vi', 'bsnl','recharge',
+    'airtel', 'jio', 'vodafone',
+    'idea', 'vi', 'bsnl', 'recharge',
 
     // Electricity & water
-    'electricity', 'power', 'bescom', 'hescom', 'gescom', 'tneb',
-    'water', 'bwssb', 'jal board',"urban company",
+    'electricity', 'power',
+    'bescom', 'hescom', 'gescom', 'tneb',
+    'water', 'bwssb', 'jal board',
 
-    // Gas
-    'gas', 'lpg', 'indane', 'bharat gas', 'hp gas','mygate',
+    // Gas & housing utilities
+    'gas', 'lpg', 'indane',
+    'bharat gas', 'hp gas',
+    'mygate',
 
     // Internet & TV
-    'broadband', 'fiber', 'wifi', 'act fibernet', 'jio fiber',
-    'tatasky', 'dth', 'dish tv', 'sun direct',
+    'broadband', 'fiber', 'wifi',
+    'act fibernet', 'jio fiber',
+    'tatasky', 'dth',
+    'dish tv', 'sun direct',
 
-    // Subscriptions
-    'netflix', 'prime', 'amazon prime', 'hotstar',
-    'spotify', 'youtube', 'youtube premium', 'youtuegoogle',
+    // Digital subscriptions
+    'netflix', 'amazon prime', 'prime',
+    'hotstar', 'spotify',
+    'youtube', 'youtube premium',
+    'youtuegoogle',
 
-    // Insurance (recurring)
-    'insurance', 'premium', 'policy','udemy',
+    // Learning subscriptions
+    'udemy'
   ],
 
-  cat_finance: [
-    // Taxes
-    'income tax', 'gst', 'gst payment', 'tds',
-
-    // Fees & penalties
-    'processing fee', 'late fee', 'penalty', 'charges',
-
-    // Loans & EMIs
-    'emi payment', 'loan payment', 'loan disbursement',
-    'home loan', 'car loan', 'education loan',
-    'autopay execution', 'mandate payment',
-
-    // Investments & trading
-    'mutual fund', 'stocks', 'equity', 'brokerage', 'demat',
-
-    // Platforms
-    'groww', 'zerodha', 'upstox', 'angel one',
-
-    // Bank terms
-    'credit card', 'debit card', 'bank charges'
-  ],
-
+  // ======================
+  // ENTERTAINMENT
+  // ======================
   cat_entertainment: [
-    // Movies & Cinema
-    'pvr', 'inox', 'cinepolis', 'bookmyshow', 'bms', 'carnival cinema',
-    'movie', 'cinema', 'theatre', 'multiplex','pvr', 'inox',
+    // Movies & cinemas
+    'pvr', 'inox', 'cinepolis',
+    'bookmyshow', 'bms',
+    'carnival cinema',
+    'movie', 'cinema',
+    'theatre', 'multiplex',
 
-    // Events & Concerts
-    'insider', 'paytm insider', 'event', 'concert', 'ticket',
+    // Events & concerts
+    'insider', 'paytm insider',
+    'event', 'concert', 'ticket',
 
     // Gaming
-    'steam', 'playstation', 'xbox', 'nintendo', 'epic games',
-    'riot games', 'ubisoft', 'game', 'gaming', 'smaaash',
-    'timezone', 'amoeba', 'playzone',
+    'steam', 'playstation', 'xbox',
+    'nintendo', 'epic games',
+    'riot games', 'ubisoft',
+    'game', 'gaming',
 
-    // Leisure
-    'bowling', 'snooker', 'billiards', 'club', 'resort', 'amusement'
-  ]
+    // Leisure & fun
+    'smaaash', 'timezone',
+    'amoeba', 'playzone',
+    'bowling', 'snooker',
+    'billiards', 'club',
+    'resort', 'amusement',
+    'entertainment'
+  ],
+  // ======================
+  // SAVINGS (INTENT ONLY)
+  // ======================
+  cat_savings: [
+    // Pure saving intent (not instruments, not platforms)
+    'saving', 'savings',
+    'retirement', 'wealth',
+    'future fund',
+    'emergency fund','fd',
+  ],
 };

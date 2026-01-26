@@ -4,29 +4,28 @@ import { Transaction, Category } from '../types';
 import { format, endOfMonth } from 'date-fns';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import { subMonths } from 'date-fns/subMonths';
-import { Search, Trash2, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, Filter, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, Check } from 'lucide-react';
+import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, Check, EyeOff, Eye } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
 interface TransactionListProps {
   transactions: Transaction[];
   categories: Category[];
-  onDelete: (id: string) => void;
   onUpdateCategory: (txId: string, catId: string, remember: boolean) => void;
   privacyMode: boolean;
+  onToggleExclude: (id: string) => void;
 }
 
 type SortBy = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc';
 
-const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onDelete, onUpdateCategory, privacyMode }) => {
+const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude }) => {
   const [search, setSearch] = useState('');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [detailTxId, setDetailTxId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortBy>('date-desc');
   const [showSortOptions, setShowSortOptions] = useState(false);
   const [showSummary, setShowSummary] = useState(true);
-  const [activeCategoryFilter, setActiveCategoryFilter] = useState<string | null>(null); // 'uncategorized' or ID
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<string | null>(null);
 
-  // --- Month Navigation Logic ---
   const monthOptions = useMemo(() => {
     const now = new Date();
     return [
@@ -41,28 +40,23 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
   const selectedMonthStart = startOfMonth(selectedMonthDate).getTime();
   const selectedMonthEnd = endOfMonth(selectedMonthDate).getTime();
 
-  // --- Filtering & Sorting ---
   const filtered = useMemo(() => {
     let result = transactions.filter(t => {
-      // 1. Strict time interval check (Past 2 months + Current)
       const isInRange = t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd;
       if (!isInRange) return false;
 
-      // 2. Category Filter
       if (activeCategoryFilter === 'uncategorized') {
         if (t.categoryId) return false;
       } else if (activeCategoryFilter) {
         if (t.categoryId !== activeCategoryFilter) return false;
       }
 
-      // 3. Search check
-      const matchesSearch = t.merchant.toLowerCase().includes(search.toLowerCase()) ||
-          t.amount.toString().includes(search);
-
+      const matchesSearch = t.merchant.toLowerCase().includes(search.toLowerCase()) || 
+                            t.amount.toString().includes(search);
+      
       return matchesSearch;
     });
 
-    // 4. Apply Sorting
     result = [...result].sort((a, b) => {
       switch (sortBy) {
         case 'date-desc': return b.timestamp - a.timestamp;
@@ -76,17 +70,16 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
     return result;
   }, [transactions, search, selectedMonthStart, selectedMonthEnd, sortBy, activeCategoryFilter]);
 
-  // --- Monthly Statistics ---
   const monthlyStats = useMemo(() => {
-    const monthTxs = transactions.filter(t => t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd);
-
+    const monthTxs = transactions.filter(t => t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd && !t.isExcluded);
+    
     const income = monthTxs.filter(t => t.type === 'Credit').reduce((s, t) => s + t.amount, 0);
     const expense = monthTxs.filter(t => t.type === 'Debit').reduce((s, t) => s + t.amount, 0);
-
+    
     const categoryBreakdown = categories.map(cat => {
       const spent = monthTxs
-          .filter(t => t.categoryId === cat.id && t.type === 'Debit')
-          .reduce((s, t) => s + t.amount, 0);
+        .filter(t => t.categoryId === cat.id && t.type === 'Debit')
+        .reduce((s, t) => s + t.amount, 0);
       return { ...cat, spent };
     }).filter(c => c.spent > 0).sort((a, b) => b.spent - a.spent);
 
@@ -99,7 +92,8 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
   const detailTx = useMemo(() => transactions.find(t => t.id === detailTxId), [transactions, detailTxId]);
 
-  const mask = (val: number | string) => privacyMode ? '•••••' : `₹${val.toLocaleString()}`;
+  // Updated to use asterisks as requested
+  const mask = (val: number | string) => privacyMode ? '₹****' : `₹${val.toLocaleString()}`;
 
   const getSortLabel = (s: SortBy) => {
     switch (s) {
@@ -117,290 +111,269 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
   }, [activeCategoryFilter, categories]);
 
   return (
-      <div className="p-4 space-y-4 pb-32">
-        {/* Month Selector & Search Header */}
-        <div className="sticky top-0 bg-slate-50 dark:bg-slate-950 pb-2 z-30 space-y-3 transition-colors">
-          <div className="flex bg-slate-200/50 dark:bg-slate-900/50 p-1 rounded-2xl border border-slate-100 dark:border-slate-800">
-            {monthOptions.map((m, idx) => (
-                <button
-                    key={m.id}
-                    onClick={() => { setSelectedMonthIdx(idx); setActiveCategoryFilter(null); }}
-                    className={`flex-1 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${selectedMonthIdx === idx ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
-                >
-                  {m.label}
-                </button>
+    <div className="p-4 space-y-4 pb-32">
+      <div className="sticky top-0 bg-slate-50 dark:bg-slate-950 pb-2 z-30 space-y-3 transition-colors">
+        <div className="flex bg-slate-200/50 dark:bg-slate-900/50 p-1 rounded-2xl border border-slate-100 dark:border-slate-800">
+          {monthOptions.map((m, idx) => (
+            <button
+              key={m.id}
+              onClick={() => { setSelectedMonthIdx(idx); setActiveCategoryFilter(null); }}
+              className={`flex-1 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${selectedMonthIdx === idx ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <input 
+              type="text" 
+              placeholder={`Search ${monthOptions[selectedMonthIdx].label}...`} 
+              value={search} 
+              onChange={(e) => setSearch(e.target.value)} 
+              className="w-full pl-11 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-2xl shadow-sm outline-none focus:ring-2 focus:ring-blue-100 transition-all" 
+            />
+          </div>
+          <button 
+            onClick={() => setShowSortOptions(!showSortOptions)}
+            className={`p-4 rounded-2xl flex items-center justify-center transition-all ${showSortOptions ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}
+          >
+            <ArrowDownUp size={20} />
+          </button>
+        </div>
+
+        {showSortOptions && (
+          <div className="absolute top-32 right-0 w-48 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200">
+            {(['date-desc', 'date-asc', 'name-asc', 'name-desc'] as SortBy[]).map(s => (
+              <button
+                key={s}
+                onClick={() => { setSortBy(s); setShowSortOptions(false); }}
+                className={`w-full text-left px-4 py-3 rounded-xl text-xs font-bold transition-all ${sortBy === s ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
+              >
+                {getSortLabel(s)}
+              </button>
             ))}
           </div>
+        )}
+      </div>
 
-          <div className="relative flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input
-                  type="text"
-                  placeholder={`Search ${monthOptions[selectedMonthIdx].label}...`}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-11 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-2xl shadow-sm outline-none focus:ring-2 focus:ring-blue-100 transition-all"
-              />
+      <MaterialCard className="p-0 overflow-hidden border-none shadow-lg">
+        <div className="bg-slate-900 dark:bg-slate-800 text-white p-5">
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{monthOptions[selectedMonthIdx].label} Summary</p>
+              <h2 className="text-2xl font-black">{mask(monthlyStats.expense)}</h2>
             </div>
-            <button
-                onClick={() => setShowSortOptions(!showSortOptions)}
-                className={`p-4 rounded-2xl flex items-center justify-center transition-all ${showSortOptions ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}
+            <button 
+              onClick={() => setShowSummary(!showSummary)}
+              className="p-2 bg-white/10 rounded-xl text-slate-300"
             >
-              <ArrowDownUp size={20} />
+              {showSummary ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
             </button>
           </div>
 
-          {showSortOptions && (
-              <div className="absolute top-32 right-0 w-48 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                {(['date-desc', 'date-asc', 'name-asc', 'name-desc'] as SortBy[]).map(s => (
-                    <button
-                        key={s}
-                        onClick={() => { setSortBy(s); setShowSortOptions(false); }}
-                        className={`w-full text-left px-4 py-3 rounded-xl text-xs font-bold transition-all ${sortBy === s ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
-                    >
-                      {getSortLabel(s)}
-                    </button>
-                ))}
-              </div>
-          )}
+          <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
+             <div>
+               <p className="text-[9px] font-bold text-slate-500 uppercase flex items-center gap-1"><TrendingUp size={10} className="text-emerald-500" /> Income</p>
+               <p className="text-sm font-black text-emerald-400">{mask(monthlyStats.income)}</p>
+             </div>
+             <div className="text-right">
+               <p className="text-[9px] font-bold text-slate-500 uppercase flex items-center justify-end gap-1"><TrendingDown size={10} className="text-red-500" /> Spent</p>
+               <p className="text-sm font-black text-red-400">{mask(monthlyStats.expense)}</p>
+             </div>
+          </div>
         </div>
 
-        {/* Monthly Summary Section */}
-        <MaterialCard className="p-0 overflow-hidden border-none shadow-lg">
-          <div className="bg-slate-900 dark:bg-slate-800 text-white p-5">
-            <div className="flex justify-between items-center mb-4">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{monthOptions[selectedMonthIdx].label} Summary</p>
-                <h2 className="text-2xl font-black">{mask(monthlyStats.expense)}</h2>
-              </div>
-              <button
-                  onClick={() => setShowSummary(!showSummary)}
-                  className="p-2 bg-white/10 rounded-xl text-slate-300"
-              >
-                {showSummary ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
-              <div>
-                <p className="text-[9px] font-bold text-slate-500 uppercase flex items-center gap-1"><TrendingUp size={10} className="text-emerald-500" /> Income</p>
-                <p className="text-sm font-black text-emerald-400">{mask(monthlyStats.income)}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-[9px] font-bold text-slate-500 uppercase flex items-center justify-end gap-1"><TrendingDown size={10} className="text-red-500" /> Spent</p>
-                <p className="text-sm font-black text-red-400">{mask(monthlyStats.expense)}</p>
-              </div>
-            </div>
-          </div>
-
-          {showSummary && (
-              <div className="p-4 bg-white dark:bg-slate-900 animate-in slide-in-from-top duration-300">
-                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Category Breakdown (Click to Filter)</h4>
-                <div className="space-y-1">
-                  {monthlyStats.categoryBreakdown.map(cat => {
-                    const isActive = activeCategoryFilter === cat.id;
-                    return (
-                        <button
-                            key={cat.id}
-                            onClick={() => setActiveCategoryFilter(isActive ? null : cat.id)}
-                            className={`w-full flex items-center justify-between p-2 rounded-xl transition-all ${isActive ? 'bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-100 dark:ring-blue-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="text-lg">{cat.icon}</span>
-                            <span className={`text-xs font-bold ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>{cat.name}</span>
-                            {isActive && <Check size={12} className="text-blue-500" />}
-                          </div>
-                          <div className="flex flex-col items-end">
-                            <span className={`text-xs font-black ${isActive ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-slate-100'}`}>{mask(cat.spent)}</span>
-                            <div className="w-24 h-1 bg-slate-100 dark:bg-slate-800 rounded-full mt-1 overflow-hidden">
-                              <div
-                                  className="h-full rounded-full transition-all duration-500"
-                                  style={{
-                                    width: `${(cat.spent / monthlyStats.expense) * 100}%`,
-                                    backgroundColor: cat.color
-                                  }}
-                              />
-                            </div>
-                          </div>
-                        </button>
-                    );
-                  })}
-
-                  {monthlyStats.uncategorizedCount > 0 && (
-                      <button
-                          onClick={() => setActiveCategoryFilter(activeCategoryFilter === 'uncategorized' ? null : 'uncategorized')}
-                          className={`w-full flex items-center justify-between p-2 rounded-xl transition-all mt-2 border-t border-slate-50 dark:border-slate-800 pt-3 ${activeCategoryFilter === 'uncategorized' ? 'bg-amber-50 dark:bg-amber-900/10 ring-1 ring-amber-100 dark:ring-amber-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 bg-amber-100 dark:bg-amber-900/30 text-amber-600 rounded-md flex items-center justify-center">
-                            <AlertCircle size={14} />
-                          </div>
-                          <span className={`text-xs font-bold ${activeCategoryFilter === 'uncategorized' ? 'text-amber-700' : 'text-amber-700 dark:text-amber-500'}`}>Uncategorized ({monthlyStats.uncategorizedCount})</span>
-                        </div>
-                        <span className="text-xs font-black text-amber-600">{mask(monthlyStats.uncategorizedTotal)}</span>
-                      </button>
-                  )}
-
-                  {monthlyStats.categoryBreakdown.length === 0 && monthlyStats.uncategorizedCount === 0 && (
-                      <p className="text-center py-4 text-[10px] font-bold text-slate-400 uppercase">No spend data for this month</p>
-                  )}
-                </div>
-              </div>
-          )}
-        </MaterialCard>
-
-        {/* Transaction List Header */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2">
-              <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                {activeCategoryFilter ? `Filtered: ${currentFilterName}` : 'All Transactions'}
-              </h4>
-              {activeCategoryFilter && (
-                  <button
-                      onClick={() => setActiveCategoryFilter(null)}
-                      className="bg-slate-200 dark:bg-slate-800 text-slate-500 p-1 rounded-md hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors"
+        {showSummary && (
+          <div className="p-4 bg-white dark:bg-slate-900 animate-in slide-in-from-top duration-300">
+            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Category Breakdown</h4>
+            <div className="space-y-1">
+              {monthlyStats.categoryBreakdown.map(cat => {
+                const isActive = activeCategoryFilter === cat.id;
+                return (
+                  <button 
+                    key={cat.id} 
+                    onClick={() => setActiveCategoryFilter(isActive ? null : cat.id)}
+                    className={`w-full flex items-center justify-between p-2 rounded-xl transition-all ${isActive ? 'bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-100 dark:ring-blue-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                   >
-                    <X size={10} />
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">{cat.icon}</span>
+                      <span className={`text-xs font-bold ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>{cat.name}</span>
+                    </div>
+                    <div className="flex flex-col items-end">
+                      <span className={`text-xs font-black ${isActive ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-slate-100'}`}>{mask(cat.spent)}</span>
+                    </div>
                   </button>
+                );
+              })}
+
+              {monthlyStats.uncategorizedCount > 0 && (
+                <button 
+                  onClick={() => setActiveCategoryFilter(activeCategoryFilter === 'uncategorized' ? null : 'uncategorized')}
+                  className={`w-full flex items-center justify-between p-2 rounded-xl transition-all mt-2 border-t border-slate-50 dark:border-slate-800 pt-3 ${activeCategoryFilter === 'uncategorized' ? 'bg-amber-50 dark:bg-amber-900/10 ring-1 ring-amber-100 dark:ring-amber-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <AlertCircle size={14} className="text-amber-500" />
+                    <span className="text-xs font-bold text-amber-700 dark:text-amber-500">Uncategorized ({monthlyStats.uncategorizedCount})</span>
+                  </div>
+                  <span className="text-xs font-black text-amber-600">{mask(monthlyStats.uncategorizedTotal)}</span>
+                </button>
               )}
             </div>
-            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">{filtered.length} Records found</span>
           </div>
+        )}
+      </MaterialCard>
 
-          {filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-                <CalendarDays size={40} className="opacity-10 mb-2" />
-                <p className="text-sm font-bold text-center">
-                  {activeCategoryFilter
-                      ? `No ${currentFilterName} records in ${monthOptions[selectedMonthIdx].label}`
-                      : `No data in ${monthOptions[selectedMonthIdx].label}`}
-                </p>
-                {activeCategoryFilter && (
-                    <button
-                        onClick={() => setActiveCategoryFilter(null)}
-                        className="mt-4 text-[10px] font-black text-blue-600 uppercase tracking-widest border border-blue-100 dark:border-blue-900 px-4 py-2 rounded-full"
-                    >
-                      Reset Filter
-                    </button>
-                )}
-              </div>
-          ) : (
-              filtered.map(t => {
-                const cat = categories.find(c => c.id === t.categoryId);
-                const isEditing = editingTxId === t.id;
-                return (
-                    <MaterialCard key={t.id} onClick={() => setDetailTxId(t.id)} className="p-4 group relative overflow-hidden">
-                      <div className="flex justify-between items-start mb-2">
-                        <div className="flex gap-3">
-                          <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl bg-slate-50 dark:bg-slate-800">
-                            {cat?.icon || <AlertCircle className="text-amber-500" size={20} />}
-                          </div>
-                          <div className="max-w-[140px]">
-                            <h4 className="font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">{t.merchant}</h4>
-                            <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-1 font-black uppercase tracking-widest">{format(t.timestamp, 'MMM d • HH:mm')}</p>
-                          </div>
-                        </div>
-                        <div className="text-right flex items-start gap-2">
-                          <div onClick={(e) => e.stopPropagation()}>
-                            <p className={`font-black text-lg ${t.type === 'Debit' ? 'text-red-600' : 'text-emerald-600'}`}>
-                              {t.type === 'Debit' ? '-' : '+'}{mask(t.amount)}
-                            </p>
-                            <p className="text-[9px] font-black uppercase text-slate-400">{t.source}</p>
-                          </div>
-                          <button
-                              onClick={(e) => { e.stopPropagation(); setEditingTxId(isEditing ? null : t.id); }}
-                              className="p-1 text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors"
-                          >
-                            {isEditing ? <X size={18}/> : <MoreVertical size={18} />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex justify-between items-center mt-4 pt-3 border-t border-slate-50 dark:border-slate-800">
-                        <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${cat ? 'bg-slate-100 dark:bg-slate-800 text-slate-600' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700'}`}>{cat?.name || 'Uncategorized'}</span>
-                        {isEditing && (
-                            <button
-                                onClick={(e) => { e.stopPropagation(); onDelete(t.id); }}
-                                className="p-2 text-red-500 bg-red-50 dark:bg-red-900/20 rounded-xl"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                        )}
-                      </div>
-
-                      {isEditing && (
-                          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 animate-in slide-in-from-top-2" onClick={(e) => e.stopPropagation()}>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase mb-3">Change Category</p>
-                            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-                              {categories.map(c => (
-                                  <button key={c.id} onClick={() => { onUpdateCategory(t.id, c.id, false); setEditingTxId(null); }} className={`p-3 rounded-2xl flex flex-col items-center gap-1 border min-w-[70px] ${t.categoryId === c.id ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200' : 'bg-white dark:bg-slate-900'}`}><span className="text-xl">{c.icon}</span><span className="text-[9px] font-bold text-slate-500 uppercase">{c.name}</span></button>
-                              ))}
-                            </div>
-                          </div>
-                      )}
-                    </MaterialCard>
-                );
-              })
-          )}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
+              {activeCategoryFilter ? `Filtered: ${currentFilterName}` : 'All Transactions'}
+            </h4>
+            {activeCategoryFilter && (
+              <button onClick={() => setActiveCategoryFilter(null)} className="text-slate-400"><X size={10} /></button>
+            )}
+          </div>
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">{filtered.length} Records</span>
         </div>
 
-        {/* Detail Modal */}
-        {detailTx && (
-            <div className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-white dark:bg-slate-900 w-full max-sm rounded-[2.5rem] p-8 shadow-2xl animate-in fade-in zoom-in duration-300 relative">
-                <button onClick={() => setDetailTxId(null)} className="absolute top-6 right-6 p-2 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500">
-                  <X size={20} />
-                </button>
-
-                <div className="flex flex-col items-center text-center mb-8">
-                  <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-[2rem] flex items-center justify-center text-4xl mb-4">
-                    {categories.find(c => c.id === detailTx.categoryId)?.icon || '❓'}
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+            <CalendarDays size={40} className="opacity-10 mb-2" />
+            <p className="text-sm font-bold">No records found</p>
+          </div>
+        ) : (
+          filtered.map(t => {
+            const cat = categories.find(c => c.id === t.categoryId);
+            const isEditing = editingTxId === t.id;
+            return (
+              <MaterialCard key={t.id} onClick={() => setDetailTxId(t.id)} className={`p-4 group relative overflow-hidden transition-opacity ${t.isExcluded ? 'opacity-40 grayscale' : 'opacity-100'}`}>
+                <div className="flex justify-between items-start mb-2">
+                  <div className="flex gap-3">
+                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl bg-slate-50 dark:bg-slate-800">
+                      {cat?.icon || <AlertCircle className="text-amber-500" size={20} />}
+                    </div>
+                    <div className="max-w-[140px]">
+                      <h4 className="font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">{t.merchant}</h4>
+                      <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-1 font-black uppercase tracking-widest">{format(t.timestamp, 'MMM d • HH:mm')}</p>
+                    </div>
                   </div>
-                  <h3 className="text-xl font-black text-slate-900 dark:text-slate-100">{detailTx.merchant}</h3>
-                  <p className={`text-3xl font-black mt-2 ${detailTx.type === 'Debit' ? 'text-red-500' : 'text-emerald-500'}`}>{mask(detailTx.amount)}</p>
+                  <div className="text-right flex items-start gap-2">
+                    <div>
+                      <p className={`font-black text-lg ${t.type === 'Debit' ? 'text-red-600' : 'text-emerald-600'}`}>
+                        {t.type === 'Debit' ? '-' : '+'}{mask(t.amount)}
+                      </p>
+                      <p className="text-[9px] font-black uppercase text-slate-400">{t.source}</p>
+                    </div>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); setEditingTxId(isEditing ? null : t.id); }} 
+                      className="p-1 text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                    >
+                      {isEditing ? <X size={18}/> : <MoreVertical size={18} />}
+                    </button>
+                  </div>
+                </div>
+                
+                <div className="flex justify-between items-center mt-4 pt-3 border-t border-slate-50 dark:border-slate-800">
+                  <div className="flex gap-2 items-center">
+                    <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${cat ? 'bg-slate-100 dark:bg-slate-800 text-slate-600' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700'}`}>{cat?.name || 'Uncategorized'}</span>
+                    {t.isExcluded && <span className="text-[8px] font-black uppercase bg-slate-100 dark:bg-slate-800 text-slate-400 px-2 py-1 rounded-full">Excluded from totals</span>}
+                  </div>
                 </div>
 
-                <div className="space-y-4">
-                  <DetailRow icon={<Clock size={16}/>} label="Transaction Time" value={format(detailTx.timestamp, 'PPPP p')} />
-                  <DetailRow icon={<CreditCard size={16}/>} label="Source" value={`${detailTx.source} (${detailTx.type})`} />
-                  <DetailRow icon={<Tag size={16}/>} label="Category" value={categories.find(c => c.id === detailTx.categoryId)?.name || 'Uncategorized'} />
+                {isEditing && (
+                  <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 animate-in slide-in-from-top-2" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between mb-4">
+                      <p className="text-[10px] font-black text-slate-400 uppercase">Manage Transaction</p>
+                      <button 
+                        onClick={() => onToggleExclude(t.id)} 
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all ${t.isExcluded ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}
+                      >
+                        {t.isExcluded ? <Eye size={12}/> : <EyeOff size={12}/>}
+                        {t.isExcluded ? 'Include in totals' : 'Exclude from totals'}
+                      </button>
+                    </div>
 
-                  {detailTx.rawSms && (
-                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 mb-2 text-slate-400">
-                          <MessageSquare size={14} />
-                          <span className="text-[10px] font-black uppercase tracking-widest">Original SMS Content</span>
-                        </div>
-                        <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl">
-                          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed italic">"{detailTx.rawSms}"</p>
-                        </div>
-                      </div>
-                  )}
-                </div>
-
-                <button
-                    onClick={() => setDetailTxId(null)}
-                    className="w-full mt-8 py-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-2xl font-bold active:scale-95 transition-all"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase mb-3">Change Category</p>
+                    <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+                      {categories.map(c => (
+                        <button key={c.id} onClick={() => { onUpdateCategory(t.id, c.id, false); setEditingTxId(null); }} className={`p-3 rounded-2xl flex flex-col items-center gap-1 border min-w-[70px] ${t.categoryId === c.id ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200' : 'bg-white dark:bg-slate-900'}`}><span className="text-xl">{c.icon}</span><span className="text-[9px] font-bold text-slate-500 uppercase">{c.name}</span></button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </MaterialCard>
+            );
+          })
         )}
       </div>
+
+      {detailTx && (
+        <div className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 w-full max-sm rounded-[2.5rem] p-8 shadow-2xl animate-in fade-in zoom-in duration-300 relative">
+            <button onClick={() => setDetailTxId(null)} className="absolute top-6 right-6 p-2 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500">
+              <X size={20} />
+            </button>
+            
+            <div className="flex flex-col items-center text-center mb-8">
+              <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-[2rem] flex items-center justify-center text-4xl mb-4">
+                {categories.find(c => c.id === detailTx.categoryId)?.icon || '❓'}
+              </div>
+              <h3 className="text-xl font-black text-slate-900 dark:text-slate-100">{detailTx.merchant}</h3>
+              <p className={`text-3xl font-black mt-2 ${detailTx.type === 'Debit' ? 'text-red-500' : 'text-emerald-500'}`}>{mask(detailTx.amount)}</p>
+            </div>
+
+            <div className="space-y-4">
+              <DetailRow icon={<Clock size={16}/>} label="Transaction Time" value={format(detailTx.timestamp, 'PPPP p')} />
+              <DetailRow icon={<CreditCard size={16}/>} label="Source" value={`${detailTx.source} (${detailTx.type})`} />
+              <DetailRow icon={<Tag size={16}/>} label="Category" value={categories.find(c => c.id === detailTx.categoryId)?.name || 'Uncategorized'} />
+              
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                <button 
+                  onClick={() => { onToggleExclude(detailTx.id); setDetailTxId(null); }}
+                  className={`w-full py-4 rounded-2xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 ${detailTx.isExcluded ? 'bg-blue-50 text-blue-600' : 'bg-slate-50 text-slate-500'}`}
+                >
+                  {detailTx.isExcluded ? <Eye size={16}/> : <EyeOff size={16}/>}
+                  {detailTx.isExcluded ? 'Restore to calculations' : 'Exclude from calculations'}
+                </button>
+              </div>
+
+              {detailTx.rawSms && (
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                   <div className="flex items-center gap-2 mb-2 text-slate-400">
+                     <MessageSquare size={14} />
+                     <span className="text-[10px] font-black uppercase tracking-widest">Original SMS Content</span>
+                   </div>
+                   <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl">
+                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed italic">"{detailTx.rawSms}"</p>
+                   </div>
+                </div>
+              )}
+            </div>
+
+            <button 
+              onClick={() => setDetailTxId(null)}
+              className="w-full mt-8 py-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-2xl font-bold active:scale-95 transition-all"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 
 const DetailRow = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: string }) => (
-    <div className="flex items-center gap-3">
-      <div className="text-slate-300 dark:text-slate-600">{icon}</div>
-      <div>
-        <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{label}</p>
-        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{value}</p>
-      </div>
+  <div className="flex items-center gap-3">
+    <div className="text-slate-300 dark:text-slate-600">{icon}</div>
+    <div>
+      <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{label}</p>
+      <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{value}</p>
     </div>
+  </div>
 );
 
 export default TransactionList;
