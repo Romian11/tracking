@@ -33,8 +33,8 @@ import {
 import { DB } from './services/db';
 import { AndroidOS, BackgroundService } from './services/androidSystem';
 import { format } from 'date-fns';
-import {startOfWeek} from 'date-fns/startOfWeek';
-import {startOfMonth} from 'date-fns/startOfMonth';
+import startOfWeek from 'date-fns/startOfWeek';
+import startOfMonth from 'date-fns/startOfMonth';
 
 // --- Views ---
 import Dashboard from './views/Dashboard';
@@ -146,16 +146,13 @@ const App: React.FC = () => {
 
   // --- Android Real-Time Subscription ---
   useEffect(() => {
-    const unsubscribe = AndroidOS.subscribeToSms((body, parsed) => {
+    const unsubscribe = AndroidOS.subscribeToSms((body, parsed, systemTimestamp) => {
       if (!smsPermission || !parsed) return;
 
       setTransactions(prev => {
         const isDuplicate = prev.some(t => t.signature === parsed.signature);
         if (isDuplicate) return prev;
 
-        // RULE ENGINE PRIORITY: 
-        // 1. User Rule (exact match)
-        // 2. Keyword Rule (from parser)
         const userRule = rules.find(r => r.merchantName.toLowerCase() === parsed.merchant.toLowerCase());
         const categoryId = userRule ? userRule.categoryId : (parsed.suggestedCategoryId || null);
 
@@ -163,7 +160,8 @@ const App: React.FC = () => {
           id: crypto.randomUUID(),
           amount: parsed.amount,
           merchant: parsed.merchant,
-          timestamp: Date.now(),
+          // PRIORITY: System SMS Date > Parsed Text Date > Now
+          timestamp: systemTimestamp || parsed.extractedTimestamp || Date.now(),
           source: parsed.source,
           type: parsed.type,
           signature: parsed.signature,
@@ -199,7 +197,7 @@ const App: React.FC = () => {
       
       setTransactions(prev => {
         const newBatch: TransactionWithSignature[] = [];
-        discovered.forEach(({ body, parsed }, index) => {
+        discovered.forEach(({ body, parsed, timestamp }) => {
           const isDuplicate = prev.some(t => t.signature === parsed.signature) || 
                               newBatch.some(t => t.signature === parsed.signature);
           
@@ -211,7 +209,7 @@ const App: React.FC = () => {
               id: crypto.randomUUID(),
               amount: parsed.amount,
               merchant: parsed.merchant,
-              timestamp: Date.now() - (index * 60000), 
+              timestamp: timestamp || Date.now(), 
               source: parsed.source,
               type: parsed.type,
               signature: parsed.signature,
@@ -221,6 +219,9 @@ const App: React.FC = () => {
           }
         });
 
+        // Sort by timestamp descending
+        const combined = [...newBatch, ...prev].sort((a, b) => b.timestamp - a.timestamp);
+
         if (newBatch.length > 0) {
           setToast({ message: `Imported ${newBatch.length} historical transactions`, type: 'success' });
           setTimeout(() => setToast(null), 3000);
@@ -229,7 +230,7 @@ const App: React.FC = () => {
           setTimeout(() => setToast(null), 3000);
         }
 
-        return [...newBatch, ...prev];
+        return combined;
       });
     } finally {
       setIsScanning(false);
@@ -287,7 +288,7 @@ const App: React.FC = () => {
     };
 
     checkBudgetAlerts(newTx, transactions);
-    setTransactions(prev => [newTx, ...prev]);
+    setTransactions(prev => [newTx, ...prev].sort((a, b) => b.timestamp - a.timestamp));
     setShowManualModal(false);
     setManualAmount('');
     setManualMerchant('');
