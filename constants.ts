@@ -10,6 +10,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat_shopping', name: 'Shopping', icon: '🛍️', color: '#ec4899' },
   { id: 'cat_bills', name: 'Bills', icon: '📄', color: '#f59e0b' },
   { id: 'cat_finance', name: 'Finance', icon: '🏛️', color: '#6366f1' },
+  { id: 'cat_entertainment', name: 'Entertainment', icon: '🎬', color: '#d946ef' },
   { id: 'cat_others', name: 'Others', icon: '📦', color: '#64748b' },
 ];
 
@@ -53,7 +54,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
 
     // Funds & investments
     'mutual fund', 'mf', 'investment', 'sip',
-    'equity investment',
+    'equity investment', 'autopay', 'mandate',
 
     // Government schemes
     'ppf', 'nps', 'epf', 'provident fund', 'pf',
@@ -80,7 +81,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
 
     // Fast food chains
     'burger', 'pizza', 'domino', 'lapino', 'kfc',
-    'mcd', 'mcdonald', 'subway',
+    'mcd', 'mcdonald', 'subway',"sagar ratna", 'la pinoz',
 
     // Coffee & beverages
     'starbucks', 'ccd', 'barista', 'dunkin', 'tea', 'coffee', 'juice',
@@ -146,7 +147,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
 
     // Electricity & water
     'electricity', 'power', 'bescom', 'hescom', 'gescom', 'tneb',
-    'water', 'bwssb', 'jal board',
+    'water', 'bwssb', 'jal board',"urban company",
 
     // Gas
     'gas', 'lpg', 'indane', 'bharat gas', 'hp gas','mygate',
@@ -160,7 +161,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'spotify', 'youtube', 'youtube premium', 'youtuegoogle',
 
     // Insurance (recurring)
-    'insurance', 'premium', 'policy'
+    'insurance', 'premium', 'policy','udemy',
   ],
 
   cat_finance: [
@@ -173,6 +174,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     // Loans & EMIs
     'emi payment', 'loan payment', 'loan disbursement',
     'home loan', 'car loan', 'education loan',
+    'autopay execution', 'mandate payment',
 
     // Investments & trading
     'mutual fund', 'stocks', 'equity', 'brokerage', 'demat',
@@ -182,5 +184,22 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
 
     // Bank terms
     'credit card', 'debit card', 'bank charges'
+  ],
+
+  cat_entertainment: [
+    // Movies & Cinema
+    'pvr', 'inox', 'cinepolis', 'bookmyshow', 'bms', 'carnival cinema',
+    'movie', 'cinema', 'theatre', 'multiplex','pvr', 'inox',
+
+    // Events & Concerts
+    'insider', 'paytm insider', 'event', 'concert', 'ticket',
+
+    // Gaming
+    'steam', 'playstation', 'xbox', 'nintendo', 'epic games',
+    'riot games', 'ubisoft', 'game', 'gaming', 'smaaash',
+    'timezone', 'amoeba', 'playzone',
+
+    // Leisure
+    'bowling', 'snooker', 'billiards', 'club', 'resort', 'amusement'
   ]
 };

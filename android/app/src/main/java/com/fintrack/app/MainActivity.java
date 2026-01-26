@@ -26,20 +26,38 @@ class NativeBridge {
 
     @JavascriptInterface
     public String getSmsInbox() {
-        ArrayList<String> messages = new ArrayList<>();
+        JSONArray messages = new JSONArray();
         Uri uri = Uri.parse("content://sms/inbox");
-        Cursor cursor = activity.getContentResolver().query(uri, null, null, null, "date DESC");
+
+        Cursor cursor = activity.getContentResolver().query(
+                uri,
+                new String[]{"body", "date"}, // 👈 explicitly request metadata
+                null,
+                null,
+                "date DESC"
+        );
 
         if (cursor != null) {
             int bodyIndex = cursor.getColumnIndex("body");
+            int dateIndex = cursor.getColumnIndex("date");
             int count = 0;
-            while (cursor.moveToNext() && count < 1000) { // Limit to 1000 messages for speed
-                String body = cursor.getString(bodyIndex);
-                messages.add(body);
-                count++;
+
+            while (cursor.moveToNext() && count < 1000) {
+                try {
+                    String body = cursor.getString(bodyIndex);
+                    long date = cursor.getLong(dateIndex); // 👈 SMS metadata timestamp
+
+                    org.json.JSONObject msg = new org.json.JSONObject();
+                    msg.put("body", body);
+                    msg.put("date", date);
+
+                    messages.put(msg);
+                    count++;
+                } catch (Exception ignored) {}
             }
             cursor.close();
         }
-        return new JSONArray(messages).toString();
+
+        return messages.toString();
     }
 }
