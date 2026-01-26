@@ -4,7 +4,7 @@ import { Transaction, Category } from '../types';
 import { format, endOfMonth } from 'date-fns';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import { subMonths } from 'date-fns/subMonths';
-import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, EyeOff, Eye, CheckCircle2 } from 'lucide-react';
+import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, EyeOff, Eye, CheckCircle2, Trash2 } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
 interface TransactionListProps {
@@ -13,13 +13,14 @@ interface TransactionListProps {
   onUpdateCategory: (txId: string, catId: string, remember: boolean) => void;
   privacyMode: boolean;
   onToggleExclude: (id: string) => void;
+  onDeleteTransaction: (id: string) => void;
   includeSavings?: boolean;
   onMarkAllSeen?: () => void;
 }
 
 type SortBy = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc' | 'amount-desc' | 'amount-asc';
 
-const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude, includeSavings = false, onMarkAllSeen }) => {
+const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude, onDeleteTransaction, includeSavings = false, onMarkAllSeen }) => {
   const [search, setSearch] = useState('');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [detailTxId, setDetailTxId] = useState<string | null>(null);
@@ -79,7 +80,6 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
     
     const income = monthTxs.filter(t => t.type === 'Credit').reduce((s, t) => s + t.amount, 0);
     
-    // Total Expense excludes Self and conditionally Savings
     const expense = monthTxs.filter(t => {
       if (t.type !== 'Debit') return false;
       if (t.categoryId === 'cat_self') return false;
@@ -219,7 +219,6 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
             <div className="space-y-1">
               {monthlyStats.categoryBreakdown.map(cat => {
                 const isActive = activeCategoryFilter === cat.id;
-                // Spent is included in breakdown but marked if it doesn't contribute to total
                 const isExcluded = (cat as any).isActuallyExcluded;
 
                 return (
@@ -282,6 +281,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
             const cat = categories.find(c => c.id === t.categoryId);
             const isEditing = editingTxId === t.id;
             const isNew = t.isSeen === false;
+            const isManual = t.source === 'Cash';
             
             return (
               <MaterialCard key={t.id} onClick={() => setDetailTxId(t.id)} className={`p-4 group relative overflow-hidden transition-all ${t.isExcluded ? 'opacity-40 grayscale' : 'opacity-100'} ${isNew ? 'ring-2 ring-blue-500/20 border-blue-200 dark:border-blue-900/50' : ''}`}>
@@ -326,13 +326,22 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                   <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 animate-in slide-in-from-top-2" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-between mb-4">
                       <p className="text-[10px] font-black text-slate-400 uppercase">Manage</p>
-                      <button 
-                        onClick={() => onToggleExclude(t.id)} 
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all ${t.isExcluded ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}
-                      >
-                        {t.isExcluded ? <Eye size={12}/> : <EyeOff size={12}/>}
-                        {t.isExcluded ? 'Include' : 'Exclude'}
-                      </button>
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={() => onToggleExclude(t.id)} 
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all ${t.isExcluded ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}
+                        >
+                          {t.isExcluded ? <Eye size={12}/> : <EyeOff size={12}/>}
+                          {t.isExcluded ? 'Include' : 'Exclude'}
+                        </button>
+                        <button 
+                          onClick={() => { if(confirm('Delete this transaction?')) onDeleteTransaction(t.id); }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-red-50 dark:bg-red-900/20 text-red-600 transition-all hover:bg-red-100"
+                        >
+                          <Trash2 size={12} />
+                          Delete
+                        </button>
+                      </div>
                     </div>
 
                     <p className="text-[10px] font-bold text-slate-400 uppercase mb-3">Change Category</p>
@@ -369,13 +378,19 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
               <DetailRow icon={<CreditCard size={16}/>} label="Source" value={`${detailTx.source} (${detailTx.type})`} />
               <DetailRow icon={<Tag size={16}/>} label="Category" value={categories.find(c => c.id === detailTx.categoryId)?.name || 'Uncategorized'} />
               
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex gap-2">
                 <button 
                   onClick={() => { onToggleExclude(detailTx.id); setDetailTxId(null); }}
-                  className={`w-full py-4 rounded-2xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 ${detailTx.isExcluded ? 'bg-blue-50 text-blue-600' : 'bg-slate-50 text-slate-500'}`}
+                  className={`flex-1 py-4 rounded-2xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 ${detailTx.isExcluded ? 'bg-blue-50 text-blue-600' : 'bg-slate-50 text-slate-500'}`}
                 >
                   {detailTx.isExcluded ? <Eye size={16}/> : <EyeOff size={16}/>}
                   {detailTx.isExcluded ? 'Restore' : 'Exclude'}
+                </button>
+                <button 
+                  onClick={() => { if(confirm('Delete this transaction?')) { onDeleteTransaction(detailTx.id); setDetailTxId(null); } }}
+                  className="px-6 py-4 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center"
+                >
+                  <Trash2 size={20} />
                 </button>
               </div>
 

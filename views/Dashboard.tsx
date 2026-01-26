@@ -5,7 +5,7 @@ import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
 import startOfWeek from 'date-fns/startOfWeek';
 import startOfMonth from 'date-fns/startOfMonth';
-import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, ShieldCheck, Tag } from 'lucide-react';
+import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, ShieldCheck, Tag, AlertTriangle } from 'lucide-react';
 import { BackgroundService } from '../services/androidSystem';
 
 interface DashboardProps {
@@ -166,22 +166,39 @@ const Dashboard: React.FC<DashboardProps> = ({
         </div>
         
         <div className="space-y-3">
-          {displayedBudgets.length > 0 ? displayedBudgets.map(b => (
-            <MaterialCard key={b.categoryId} className="space-y-3 border-none shadow-md">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{b.cat?.icon}</span>
-                  <span className="font-bold text-slate-700 dark:text-slate-200">{b.cat?.name}</span>
+          {displayedBudgets.length > 0 ? displayedBudgets.map(b => {
+            const isExceeded = b.spent > (b.currentLimit || 0);
+            return (
+              <MaterialCard 
+                key={b.categoryId} 
+                className={`space-y-3 shadow-md transition-all duration-300 ${
+                  isExceeded 
+                    ? 'border-2 border-red-500 dark:border-red-600 bg-red-50/50 dark:bg-red-900/10 shadow-red-500/10' 
+                    : 'border-none shadow-md'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl">{b.cat?.icon}</span>
+                    <span className={`font-bold ${isExceeded ? 'text-red-700 dark:text-red-400' : 'text-slate-700 dark:text-slate-200'}`}>
+                      {b.cat?.name}
+                    </span>
+                  </div>
+                  {isExceeded && (
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 bg-red-100 dark:bg-red-900/30 rounded-full text-red-600 dark:text-red-400 text-[10px] font-black uppercase tracking-widest animate-pulse">
+                      <AlertTriangle size={12} /> Exceeded
+                    </div>
+                  )}
                 </div>
-              </div>
-              <BudgetProgressBar 
-                current={b.spent} 
-                limit={b.currentLimit || 0} 
-                label={privacyMode ? 'Threshold' : `${budgetTab} usage`} 
-                color={b.cat?.color || '#3b82f6'} 
-              />
-            </MaterialCard>
-          )) : (
+                <BudgetProgressBar 
+                  current={b.spent} 
+                  limit={b.currentLimit || 0} 
+                  label={privacyMode ? 'Threshold' : `${budgetTab} usage`} 
+                  color={b.cat?.color || '#3b82f6'} 
+                />
+              </MaterialCard>
+            );
+          }) : (
             <div className="text-center py-10 bg-slate-100/50 dark:bg-slate-900/30 rounded-3xl text-slate-400 text-[10px] font-bold uppercase tracking-widest border-2 border-dashed border-slate-200 dark:border-slate-800">
               No active {budgetTab} limits
             </div>

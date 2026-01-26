@@ -165,7 +165,7 @@ const App: React.FC = () => {
           rawSms: body,
           categoryId: categoryId,
           isExcluded: false,
-          isSeen: false // New SMS are unseen by default
+          isSeen: false
         };
         (newTx as any).signature = parsed.signature;
 
@@ -222,7 +222,7 @@ const App: React.FC = () => {
               rawSms: body,
               categoryId: categoryId,
               isExcluded: false,
-              isSeen: false // Scanned historical messages are marked as unseen initially
+              isSeen: false
             };
             (tx as any).signature = parsed.signature;
             newBatch.push(tx);
@@ -269,7 +269,7 @@ const App: React.FC = () => {
         const isSameMerchantUncategorized = t.merchant.toLowerCase() === tx.merchant.toLowerCase() && !t.categoryId;
         
         if (isTarget || isSameMerchantUncategorized) {
-          return { ...t, categoryId, isSeen: true }; // Mark as seen when interacting
+          return { ...t, categoryId, isSeen: true };
         }
         return t;
       });
@@ -302,6 +302,12 @@ const App: React.FC = () => {
     setTimeout(() => setToast(null), 2000);
   };
 
+  const handleDeleteTransaction = (id: string) => {
+    setTransactions(prev => prev.filter(t => t.id !== id));
+    setToast({ message: "Transaction deleted", type: "info" });
+    setTimeout(() => setToast(null), 2000);
+  };
+
   const handleManualSubmit = () => {
     const amountNum = parseFloat(manualAmount);
     if (isNaN(amountNum) || !manualMerchant) {
@@ -318,7 +324,7 @@ const App: React.FC = () => {
       type: manualType,
       categoryId: manualCategoryId,
       isExcluded: false,
-      isSeen: true // Manual entries are seen immediately
+      isSeen: true 
     };
 
     checkBudgetAlerts(newTx, transactions);
@@ -371,7 +377,7 @@ const App: React.FC = () => {
 
       <main className="flex-1 overflow-y-auto pb-24 scroll-smooth">
         {activeView === 'dashboard' && <Dashboard transactions={transactions} categories={categories} budgets={budgets} onScanInbox={() => handleScanDeviceInbox(30)} isScanning={isScanning} onManualEntry={() => setShowManualModal(true)} uncategorizedCount={transactions.filter(t => !t.categoryId).length} onViewUncategorized={() => setActiveView('uncategorized')} privacyMode={privacyMode} smsPermission={smsPermission} includeSavings={includeSavings} />}
-        {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} includeSavings={includeSavings} onMarkAllSeen={handleMarkAllSeen} />}
+        {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} onDeleteTransaction={handleDeleteTransaction} includeSavings={includeSavings} onMarkAllSeen={handleMarkAllSeen} />}
         {activeView === 'uncategorized' && <UncategorizedQueue transactions={transactions.filter(t => !t.categoryId)} categories={categories} onCategorize={handleUpdateCategory} />}
         {activeView === 'manage' && (
           <Manage 
