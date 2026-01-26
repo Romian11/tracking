@@ -2,7 +2,9 @@
 import React, { useState, useMemo } from 'react';
 import { Transaction, Category } from '../types';
 import { format } from 'date-fns';
-import { Search, Trash2, Calendar, MoreVertical, X, Info, Tag, CreditCard, Clock, MessageSquare, Filter } from 'lucide-react';
+import startOfWeek from 'date-fns/startOfWeek';
+import startOfMonth from 'date-fns/startOfMonth';
+import { Search, Trash2, Calendar, MoreVertical, X, Info, Tag, CreditCard, Clock, MessageSquare, Filter, TrendingDown, TrendingUp, CalendarDays } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
 interface TransactionListProps {
@@ -17,8 +19,14 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<'All' | 'Debit' | 'Credit' | 'Uncategorized'>('All');
+  const [timeFrame, setTimeFrame] = useState<'all' | 'week' | 'month'>('all');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [detailTxId, setDetailTxId] = useState<string | null>(null);
+
+  // --- Date Bounds ---
+  const now = new Date();
+  const weekStartTime = startOfWeek(now, { weekStartsOn: 1 }).getTime();
+  const monthStartTime = startOfMonth(now).getTime();
 
   const filtered = useMemo(() => {
     return transactions.filter(t => {
@@ -31,13 +39,47 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
       else if (filterType === 'Uncategorized') matchesFilter = !t.categoryId;
 
       const matchesCat = !activeCategory || t.categoryId === activeCategory;
-      return matchesSearch && matchesFilter && matchesCat;
+
+      let matchesTime = true;
+      if (timeFrame === 'week') matchesTime = t.timestamp >= weekStartTime;
+      else if (timeFrame === 'month') matchesTime = t.timestamp >= monthStartTime;
+
+      return matchesSearch && matchesFilter && matchesCat && matchesTime;
     });
-  }, [transactions, search, filterType, activeCategory]);
+  }, [transactions, search, filterType, activeCategory, timeFrame, weekStartTime, monthStartTime]);
 
   const detailTx = useMemo(() => transactions.find(t => t.id === detailTxId), [transactions, detailTxId]);
 
+  // --- Summary Totals (Always based on Search + Category + FilterType, but NOT timeframe so the card stays useful) ---
+  const periodSummary = useMemo(() => {
+    const baseSet = transactions.filter(t => {
+      let matchesFilter = true;
+      if (filterType === 'Debit') matchesFilter = t.type === 'Debit';
+      else if (filterType === 'Credit') matchesFilter = t.type === 'Credit';
+      else if (filterType === 'Uncategorized') matchesFilter = !t.categoryId;
+      const matchesCat = !activeCategory || t.categoryId === activeCategory;
+      const matchesSearch = t.merchant.toLowerCase().includes(search.toLowerCase());
+      return matchesFilter && matchesCat && matchesSearch;
+    });
+
+    const weekTxs = baseSet.filter(t => t.timestamp >= weekStartTime);
+    const monthTxs = baseSet.filter(t => t.timestamp >= monthStartTime);
+
+    const calc = (txs: Transaction[]) => txs.reduce((sum, t) => sum + t.amount, 0);
+
+    return {
+      week: calc(weekTxs),
+      month: calc(monthTxs)
+    };
+  }, [transactions, filterType, activeCategory, search, weekStartTime, monthStartTime]);
+
+  const activeCatObj = useMemo(() => categories.find(c => c.id === activeCategory), [categories, activeCategory]);
+
   const mask = (val: number | string) => privacyMode ? '•••••' : `₹${val.toLocaleString()}`;
+
+  const toggleTimeFrame = (frame: 'week' | 'month') => {
+    setTimeFrame(prev => prev === frame ? 'all' : frame);
+  };
 
   return (
     <div className="p-4 space-y-4">
@@ -52,7 +94,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           {(['All', 'Debit', 'Credit', 'Uncategorized'] as const).map(f => (
             <button
               key={f}
-              onClick={() => { setFilterType(f); setActiveCategory(null); }}
+              onClick={() => { setFilterType(f); setActiveCategory(null); setTimeFrame('all'); }}
               className={`flex-1 py-2 text-[10px] font-black uppercase tracking-tight rounded-lg transition-all ${filterType === f ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
             >
               {f === 'Debit' ? 'Expenses' : f === 'Credit' ? 'Income' : f}
@@ -62,18 +104,73 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
         {/* Category Pill Filters */}
         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          <button onClick={() => setActiveCategory(null)} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all ${!activeCategory ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>All Categories</button>
+          <button onClick={() => { setActiveCategory(null); setTimeFrame('all'); }} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all ${!activeCategory ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>All Categories</button>
           {categories.map(cat => (
-            <button key={cat.id} onClick={() => { setActiveCategory(cat.id); setFilterType('All'); }} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all flex items-center gap-1.5 ${activeCategory === cat.id ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>{cat.icon} {cat.name}</button>
+            <button key={cat.id} onClick={() => { setActiveCategory(cat.id); setFilterType('All'); setTimeFrame('all'); }} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all flex items-center gap-1.5 ${activeCategory === cat.id ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>{cat.icon} {cat.name}</button>
           ))}
         </div>
       </div>
+
+      {/* Interactive Dynamic Summary Card */}
+      <div className="animate-in fade-in slide-in-from-top-2 duration-500">
+        <MaterialCard 
+          className={`border-none shadow-lg transition-colors overflow-hidden relative p-0 ${activeCatObj ? '' : 'bg-slate-900 text-white dark:bg-slate-800'}`}
+          style={activeCatObj ? { backgroundColor: activeCatObj.color, color: 'white' } : {}}
+        >
+          {/* Decorative background element */}
+          <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+            {filterType === 'Credit' ? <TrendingUp size={80} /> : <TrendingDown size={80} />}
+          </div>
+          
+          <div className="flex flex-col relative z-10">
+            <div className="flex items-center justify-between p-4 pb-2">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">
+                {activeCatObj ? `${activeCatObj.name} Spend` : `${filterType} Summary`}
+              </span>
+              <div className="flex items-center gap-2">
+                 {timeFrame !== 'all' && <span className="text-[9px] font-black bg-white/20 px-2 py-0.5 rounded-full uppercase">Filtered by {timeFrame}</span>}
+                 {activeCatObj && <span className="text-xl">{activeCatObj.icon}</span>}
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-2">
+              <button 
+                onClick={() => toggleTimeFrame('week')}
+                className={`p-4 flex flex-col text-left transition-all duration-300 ${timeFrame === 'week' ? 'bg-white text-slate-900 shadow-inner' : 'hover:bg-white/5 opacity-60'}`}
+              >
+                <p className={`text-[9px] font-bold uppercase mb-0.5 ${timeFrame === 'week' ? 'text-blue-600' : 'text-inherit opacity-70'}`}>This Week</p>
+                <p className="text-xl font-black">{mask(periodSummary.week)}</p>
+              </button>
+              
+              <button 
+                onClick={() => toggleTimeFrame('month')}
+                className={`p-4 flex flex-col text-left transition-all duration-300 border-l border-white/10 ${timeFrame === 'month' ? 'bg-white text-slate-900 shadow-inner' : 'hover:bg-white/5 opacity-60'}`}
+              >
+                <p className={`text-[9px] font-bold uppercase mb-0.5 ${timeFrame === 'month' ? 'text-blue-600' : 'text-inherit opacity-70'}`}>This Month</p>
+                <p className="text-xl font-black">{mask(periodSummary.month)}</p>
+              </button>
+            </div>
+          </div>
+        </MaterialCard>
+      </div>
+
+      {/* Filter Info Bar */}
+      {timeFrame !== 'all' && (
+        <div className="flex items-center justify-between px-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+           <div className="flex items-center gap-2">
+             <CalendarDays size={14} className="text-blue-500" />
+             Showing {timeFrame}ly records
+           </div>
+           <button onClick={() => setTimeFrame('all')} className="text-blue-600 flex items-center gap-1">Clear <X size={12}/></button>
+        </div>
+      )}
 
       <div className="space-y-3">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-slate-400">
             <Filter size={40} className="opacity-10 mb-2" />
             <p className="text-sm font-bold">No transactions found</p>
+            {timeFrame !== 'all' && <p className="text-[10px] mt-1 font-black uppercase opacity-60">Try clearing the {timeFrame} filter</p>}
           </div>
         ) : (
           filtered.map(t => {
@@ -136,7 +233,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
       {/* Detail Modal */}
       {detailTx && (
         <div className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-[2.5rem] p-8 shadow-2xl animate-in fade-in zoom-in duration-300 relative">
+          <div className="bg-white dark:bg-slate-900 w-full max-sm rounded-[2.5rem] p-8 shadow-2xl animate-in fade-in zoom-in duration-300 relative">
             <button onClick={() => setDetailTxId(null)} className="absolute top-6 right-6 p-2 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500">
               <X size={20} />
             </button>
