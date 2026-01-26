@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Notification permission (REQUIRED for Android 13 and above) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Telephony feature declaration (REQUIRED for SMS apps) -->
     <uses-feature
         android:name="android.hardware.telephony"
