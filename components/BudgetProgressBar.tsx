@@ -6,9 +6,10 @@ interface BudgetProgressBarProps {
   limit: number;
   label: string;
   color: string;
+  isGoal?: boolean; // If true, exceeding is positive (emerald), else it's negative (red)
 }
 
-export const BudgetProgressBar: React.FC<BudgetProgressBarProps> = ({ current, limit, label, color }) => {
+export const BudgetProgressBar: React.FC<BudgetProgressBarProps> = ({ current, limit, label, color, isGoal = false }) => {
   const percentage = Math.min((current / limit) * 100, 100);
   const isOver = current > limit;
   const exceededBy = current - limit;
@@ -19,12 +20,12 @@ export const BudgetProgressBar: React.FC<BudgetProgressBarProps> = ({ current, l
         <div className="flex flex-col">
           <span>{label}</span>
           {isOver && (
-            <span className="text-[9px] font-black text-red-500 uppercase tracking-tight">
-              Overspent by ₹{exceededBy.toLocaleString()}
+            <span className={`text-[9px] font-black uppercase tracking-tight ${isGoal ? 'text-emerald-500' : 'text-red-500'}`}>
+              {isGoal ? 'Surplus of' : 'Overspent by'} ₹{exceededBy.toLocaleString()}
             </span>
           )}
         </div>
-        <span className={isOver ? 'text-red-500 font-bold' : 'dark:text-slate-300'}>
+        <span className={isOver ? (isGoal ? 'text-emerald-500 font-bold' : 'text-red-500 font-bold') : 'dark:text-slate-300'}>
           ₹{current.toLocaleString()} / ₹{limit.toLocaleString()}
         </span>
       </div>
@@ -33,7 +34,7 @@ export const BudgetProgressBar: React.FC<BudgetProgressBarProps> = ({ current, l
           className="h-full transition-all duration-700 rounded-full ease-out"
           style={{ 
             width: `${percentage}%`, 
-            backgroundColor: isOver ? '#ef4444' : color 
+            backgroundColor: isOver ? (isGoal ? '#10b981' : '#ef4444') : color 
           }}
         />
       </div>

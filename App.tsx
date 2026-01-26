@@ -30,6 +30,7 @@ import {
 } from './types';
 import { DB } from './services/db';
 import { AndroidOS } from './services/androidSystem';
+import { ensureNotificationPermission, sendSystemNotification } from './services/notificationService';
 
 // --- Views ---
 import Dashboard from './views/Dashboard';
@@ -76,6 +77,9 @@ const App: React.FC = () => {
     setRules(DB.getRules());
     setBudgets(DB.getBudgets());
     setNotifications(DB.getNotifications());
+    
+    // Request notification permissions at startup
+    ensureNotificationPermission();
   }, []);
 
   const checkBudgetAlerts = useCallback((newTx: Transaction, currentTxs: Transaction[]) => {
@@ -132,6 +136,10 @@ const App: React.FC = () => {
 
             setNotifications(prev => [newNotif, ...prev]);
             setAlertHistory(prev => [...prev, newAlert]);
+            
+            // Fire system notification
+            sendSystemNotification(newNotif.title, newNotif.message, true); // Force bypass throttle for critical budget alerts
+
             setToast({ message: newNotif.title, type: 'alert' });
             setTimeout(() => setToast(null), 4000);
           }
@@ -170,6 +178,12 @@ const App: React.FC = () => {
         (newTx as any).signature = parsed.signature;
 
         checkBudgetAlerts(newTx, prev);
+
+        // System notification for new transaction detection
+        sendSystemNotification(
+          'New Transaction Detected',
+          `₹${parsed.amount} at ${parsed.merchant}`
+        );
 
         setToast({ 
           message: categoryId ? `Auto-Categorized: ₹${parsed.amount} @ ${parsed.merchant}` : `New SMS: ₹${parsed.amount}`, 
@@ -393,7 +407,10 @@ const App: React.FC = () => {
             theme={theme} 
             onToggleTheme={() => setTheme(prev => prev === 'light' ? 'dark' : 'light')} 
             smsPermission={smsPermission} 
-            onToggleSmsPermission={() => setSmsPermission(!smsPermission)} 
+            onToggleSmsPermission={() => {
+              setSmsPermission(!smsPermission);
+              if (!smsPermission) ensureNotificationPermission();
+            }} 
             notifications={notifications}
             onMarkRead={(id) => setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n))}
             onDeepScan={() => handleScanDeviceInbox(90)}
@@ -503,7 +520,11 @@ const App: React.FC = () => {
             </p>
             <div className="flex flex-col w-full gap-3">
               <button 
-                onClick={() => { setSmsPermission(true); setShowPermissionDialog(false); }}
+                onClick={() => { 
+                  setSmsPermission(true); 
+                  setShowPermissionDialog(false); 
+                  ensureNotificationPermission(); 
+                }}
                 className="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-500/20 active:scale-95 transition-all"
               >
                 Enable Access

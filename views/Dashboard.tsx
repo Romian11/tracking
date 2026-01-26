@@ -5,7 +5,7 @@ import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
 import startOfWeek from 'date-fns/startOfWeek';
 import startOfMonth from 'date-fns/startOfMonth';
-import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, ShieldCheck, Tag, AlertTriangle } from 'lucide-react';
+import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, ShieldCheck, Tag, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { BackgroundService } from '../services/androidSystem';
 
 interface DashboardProps {
@@ -41,9 +41,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           if (t.isExcluded) return false;
           
           if (type === 'Debit') {
-            // Logic: Exclude savings by default unless toggle is on
             if (t.categoryId === 'cat_savings' && !includeSavings) return false;
-            // Logic: Always exclude Self transfers from total spend calculation
             if (t.categoryId === 'cat_self') return false;
           }
           
@@ -70,12 +68,10 @@ const Dashboard: React.FC<DashboardProps> = ({
     }).filter(b => b.cat && b.currentLimit);
   }, [budgets, categories, weeklyTxs, monthlyTxs, budgetTab]);
 
-  // Masking with asterisks as requested
   const mask = (val: number) => privacyMode ? '₹****' : `₹${val.toLocaleString('en-IN')}`;
 
   return (
     <div className="p-4 space-y-6">
-      {/* Foreground Service Notification */}
       <div className="bg-slate-100/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 p-3 rounded-2xl flex items-center gap-3">
         <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg flex items-center justify-center shrink-0">
           <ShieldCheck size={16} />
@@ -101,7 +97,6 @@ const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {/* Action Centers */}
       <div className="space-y-3">
         {uncategorizedCount > 0 && (
           <MaterialCard 
@@ -145,7 +140,6 @@ const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {/* Budgets Section */}
       <section className="space-y-4">
         <div className="flex items-center justify-between px-1">
           <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] tracking-[0.2em] uppercase">Expense Thresholds</h3>
@@ -168,25 +162,34 @@ const Dashboard: React.FC<DashboardProps> = ({
         <div className="space-y-3">
           {displayedBudgets.length > 0 ? displayedBudgets.map(b => {
             const isExceeded = b.spent > (b.currentLimit || 0);
+            // Savings and Finance are "Goal" categories where exceeding is positive
+            const isGoalCategory = b.categoryId === 'cat_savings' || b.categoryId === 'cat_finance';
+            
+            let cardStyle = 'border-none shadow-md';
+            if (isExceeded) {
+              if (isGoalCategory) {
+                cardStyle = 'border-2 border-emerald-500 dark:border-emerald-600 bg-emerald-50/50 dark:bg-emerald-900/10 shadow-emerald-500/10';
+              } else {
+                cardStyle = 'border-2 border-red-500 dark:border-red-600 bg-red-50/50 dark:bg-red-900/10 shadow-red-500/10';
+              }
+            }
+
             return (
               <MaterialCard 
                 key={b.categoryId} 
-                className={`space-y-3 shadow-md transition-all duration-300 ${
-                  isExceeded 
-                    ? 'border-2 border-red-500 dark:border-red-600 bg-red-50/50 dark:bg-red-900/10 shadow-red-500/10' 
-                    : 'border-none shadow-md'
-                }`}
+                className={`space-y-3 shadow-md transition-all duration-300 ${cardStyle}`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-2xl">{b.cat?.icon}</span>
-                    <span className={`font-bold ${isExceeded ? 'text-red-700 dark:text-red-400' : 'text-slate-700 dark:text-slate-200'}`}>
+                    <span className={`font-bold ${isExceeded ? (isGoalCategory ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400') : 'text-slate-700 dark:text-slate-200'}`}>
                       {b.cat?.name}
                     </span>
                   </div>
                   {isExceeded && (
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 bg-red-100 dark:bg-red-900/30 rounded-full text-red-600 dark:text-red-400 text-[10px] font-black uppercase tracking-widest animate-pulse">
-                      <AlertTriangle size={12} /> Exceeded
+                    <div className={`flex items-center gap-1.5 px-2.5 py-1 ${isGoalCategory ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'} rounded-full text-[10px] font-black uppercase tracking-widest animate-pulse`}>
+                      {isGoalCategory ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+                      {isGoalCategory ? 'Goal Reached' : 'Exceeded'}
                     </div>
                   )}
                 </div>
@@ -194,7 +197,8 @@ const Dashboard: React.FC<DashboardProps> = ({
                   current={b.spent} 
                   limit={b.currentLimit || 0} 
                   label={privacyMode ? 'Threshold' : `${budgetTab} usage`} 
-                  color={b.cat?.color || '#3b82f6'} 
+                  color={b.cat?.color || '#3b82f6'}
+                  isGoal={isGoalCategory}
                 />
               </MaterialCard>
             );
