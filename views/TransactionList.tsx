@@ -4,7 +4,7 @@ import { Transaction, Category } from '../types';
 import { format, endOfMonth } from 'date-fns';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import { subMonths } from 'date-fns/subMonths';
-import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, Check, EyeOff, Eye } from 'lucide-react';
+import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, EyeOff, Eye, CheckCircle2 } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
 interface TransactionListProps {
@@ -13,11 +13,13 @@ interface TransactionListProps {
   onUpdateCategory: (txId: string, catId: string, remember: boolean) => void;
   privacyMode: boolean;
   onToggleExclude: (id: string) => void;
+  includeSavings?: boolean;
+  onMarkAllSeen?: () => void;
 }
 
-type SortBy = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc';
+type SortBy = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc' | 'amount-desc' | 'amount-asc';
 
-const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude }) => {
+const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude, includeSavings = false, onMarkAllSeen }) => {
   const [search, setSearch] = useState('');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [detailTxId, setDetailTxId] = useState<string | null>(null);
@@ -63,6 +65,8 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
         case 'date-asc': return a.timestamp - b.timestamp;
         case 'name-asc': return a.merchant.localeCompare(b.merchant);
         case 'name-desc': return b.merchant.localeCompare(a.merchant);
+        case 'amount-desc': return b.amount - a.amount;
+        case 'amount-asc': return a.amount - b.amount;
         default: return 0;
       }
     });
@@ -74,13 +78,23 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
     const monthTxs = transactions.filter(t => t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd && !t.isExcluded);
     
     const income = monthTxs.filter(t => t.type === 'Credit').reduce((s, t) => s + t.amount, 0);
-    const expense = monthTxs.filter(t => t.type === 'Debit').reduce((s, t) => s + t.amount, 0);
+    
+    // Total Expense excludes Self and conditionally Savings
+    const expense = monthTxs.filter(t => {
+      if (t.type !== 'Debit') return false;
+      if (t.categoryId === 'cat_self') return false;
+      if (t.categoryId === 'cat_savings' && !includeSavings) return false;
+      return true;
+    }).reduce((s, t) => s + t.amount, 0);
     
     const categoryBreakdown = categories.map(cat => {
       const spent = monthTxs
         .filter(t => t.categoryId === cat.id && t.type === 'Debit')
         .reduce((s, t) => s + t.amount, 0);
-      return { ...cat, spent };
+      
+      const isActuallyExcluded = cat.id === 'cat_self' || (cat.id === 'cat_savings' && !includeSavings);
+      
+      return { ...cat, spent, isActuallyExcluded };
     }).filter(c => c.spent > 0).sort((a, b) => b.spent - a.spent);
 
     const uncategorized = monthTxs.filter(t => !t.categoryId && t.type === 'Debit');
@@ -88,19 +102,22 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
     const uncategorizedCount = uncategorized.length;
 
     return { income, expense, categoryBreakdown, uncategorizedTotal, uncategorizedCount };
-  }, [transactions, categories, selectedMonthStart, selectedMonthEnd]);
+  }, [transactions, categories, selectedMonthStart, selectedMonthEnd, includeSavings]);
+
+  const unseenInSelection = useMemo(() => filtered.some(t => t.isSeen === false), [filtered]);
 
   const detailTx = useMemo(() => transactions.find(t => t.id === detailTxId), [transactions, detailTxId]);
 
-  // Updated to use asterisks as requested
   const mask = (val: number | string) => privacyMode ? '₹****' : `₹${val.toLocaleString()}`;
 
   const getSortLabel = (s: SortBy) => {
     switch (s) {
-      case 'date-desc': return 'Newest';
-      case 'date-asc': return 'Oldest';
-      case 'name-asc': return 'A-Z';
-      case 'name-desc': return 'Z-A';
+      case 'date-desc': return 'Newest First';
+      case 'date-asc': return 'Oldest First';
+      case 'name-asc': return 'Name A-Z';
+      case 'name-desc': return 'Name Z-A';
+      case 'amount-desc': return 'Highest Amount';
+      case 'amount-asc': return 'Lowest Amount';
     }
   };
 
@@ -145,8 +162,8 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
         </div>
 
         {showSortOptions && (
-          <div className="absolute top-32 right-0 w-48 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200">
-            {(['date-desc', 'date-asc', 'name-asc', 'name-desc'] as SortBy[]).map(s => (
+          <div className="absolute top-32 right-0 w-52 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200">
+            {(['date-desc', 'date-asc', 'name-asc', 'name-desc', 'amount-desc', 'amount-asc'] as SortBy[]).map(s => (
               <button
                 key={s}
                 onClick={() => { setSortBy(s); setShowSortOptions(false); }}
@@ -158,6 +175,16 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           </div>
         )}
       </div>
+
+      {unseenInSelection && (
+        <button 
+          onClick={onMarkAllSeen}
+          className="w-full flex items-center justify-center gap-2 py-3 bg-blue-50 dark:bg-blue-900/10 text-blue-600 dark:text-blue-400 rounded-2xl text-[10px] font-black uppercase tracking-widest border border-blue-100 dark:border-blue-800 animate-in fade-in duration-500"
+        >
+          <CheckCircle2 size={14} />
+          Mark all as viewed
+        </button>
+      )}
 
       <MaterialCard className="p-0 overflow-hidden border-none shadow-lg">
         <div className="bg-slate-900 dark:bg-slate-800 text-white p-5">
@@ -192,6 +219,9 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
             <div className="space-y-1">
               {monthlyStats.categoryBreakdown.map(cat => {
                 const isActive = activeCategoryFilter === cat.id;
+                // Spent is included in breakdown but marked if it doesn't contribute to total
+                const isExcluded = (cat as any).isActuallyExcluded;
+
                 return (
                   <button 
                     key={cat.id} 
@@ -200,10 +230,13 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-lg">{cat.icon}</span>
-                      <span className={`text-xs font-bold ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>{cat.name}</span>
+                      <div className="text-left">
+                        <span className={`text-xs font-bold block leading-none ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>{cat.name}</span>
+                        {isExcluded && <span className="text-[8px] font-black uppercase text-slate-400">Excluded from total</span>}
+                      </div>
                     </div>
                     <div className="flex flex-col items-end">
-                      <span className={`text-xs font-black ${isActive ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-slate-100'}`}>{mask(cat.spent)}</span>
+                      <span className={`text-xs font-black ${isActive ? 'text-blue-700 dark:text-blue-300' : isExcluded ? 'text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>{mask(cat.spent)}</span>
                     </div>
                   </button>
                 );
@@ -248,15 +281,21 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           filtered.map(t => {
             const cat = categories.find(c => c.id === t.categoryId);
             const isEditing = editingTxId === t.id;
+            const isNew = t.isSeen === false;
+            
             return (
-              <MaterialCard key={t.id} onClick={() => setDetailTxId(t.id)} className={`p-4 group relative overflow-hidden transition-opacity ${t.isExcluded ? 'opacity-40 grayscale' : 'opacity-100'}`}>
+              <MaterialCard key={t.id} onClick={() => setDetailTxId(t.id)} className={`p-4 group relative overflow-hidden transition-all ${t.isExcluded ? 'opacity-40 grayscale' : 'opacity-100'} ${isNew ? 'ring-2 ring-blue-500/20 border-blue-200 dark:border-blue-900/50' : ''}`}>
                 <div className="flex justify-between items-start mb-2">
                   <div className="flex gap-3">
-                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl bg-slate-50 dark:bg-slate-800">
+                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl bg-slate-50 dark:bg-slate-800 relative">
                       {cat?.icon || <AlertCircle className="text-amber-500" size={20} />}
+                      {isNew && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-blue-500 rounded-full border-2 border-white dark:border-slate-900"></span>}
                     </div>
                     <div className="max-w-[140px]">
-                      <h4 className="font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">{t.merchant}</h4>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">{t.merchant}</h4>
+                        {isNew && <span className="text-[8px] font-black bg-blue-600 text-white px-1.5 py-0.5 rounded-full shrink-0">NEW</span>}
+                      </div>
                       <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-1 font-black uppercase tracking-widest">{format(t.timestamp, 'MMM d • HH:mm')}</p>
                     </div>
                   </div>
@@ -279,20 +318,20 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                 <div className="flex justify-between items-center mt-4 pt-3 border-t border-slate-50 dark:border-slate-800">
                   <div className="flex gap-2 items-center">
                     <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${cat ? 'bg-slate-100 dark:bg-slate-800 text-slate-600' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700'}`}>{cat?.name || 'Uncategorized'}</span>
-                    {t.isExcluded && <span className="text-[8px] font-black uppercase bg-slate-100 dark:bg-slate-800 text-slate-400 px-2 py-1 rounded-full">Excluded from totals</span>}
+                    {t.isExcluded && <span className="text-[8px] font-black uppercase bg-slate-100 dark:bg-slate-800 text-slate-400 px-2 py-1 rounded-full">Excluded</span>}
                   </div>
                 </div>
 
                 {isEditing && (
                   <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 animate-in slide-in-from-top-2" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-between mb-4">
-                      <p className="text-[10px] font-black text-slate-400 uppercase">Manage Transaction</p>
+                      <p className="text-[10px] font-black text-slate-400 uppercase">Manage</p>
                       <button 
                         onClick={() => onToggleExclude(t.id)} 
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all ${t.isExcluded ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}
                       >
                         {t.isExcluded ? <Eye size={12}/> : <EyeOff size={12}/>}
-                        {t.isExcluded ? 'Include in totals' : 'Exclude from totals'}
+                        {t.isExcluded ? 'Include' : 'Exclude'}
                       </button>
                     </div>
 
@@ -336,7 +375,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                   className={`w-full py-4 rounded-2xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 ${detailTx.isExcluded ? 'bg-blue-50 text-blue-600' : 'bg-slate-50 text-slate-500'}`}
                 >
                   {detailTx.isExcluded ? <Eye size={16}/> : <EyeOff size={16}/>}
-                  {detailTx.isExcluded ? 'Restore to calculations' : 'Exclude from calculations'}
+                  {detailTx.isExcluded ? 'Restore' : 'Exclude'}
                 </button>
               </div>
 

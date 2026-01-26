@@ -5,6 +5,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat_income', name: 'Income', icon: '💰', color: '#10b981' },
   { id: 'cat_savings', name: 'Savings', icon: '🏦', color: '#0d9488' },
   { id: 'cat_self', name: 'Self', icon: '👤', color: '#6366f1' },
+  { id: 'cat_family', name: 'Family', icon: '👨‍👩‍👧‍👦', color: '#a855f7' },
   { id: 'cat_food', name: 'Food', icon: '🍕', color: '#ef4444' },
   { id: 'cat_transport', name: 'Transport', icon: '🚗', color: '#3b82f6' },
   { id: 'cat_rent', name: 'Rent', icon: '🏠', color: '#8b5cf6' },
@@ -29,6 +30,15 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
   cat_self: [
     'self transfer', 'to self', 'own account', 
     'personal', 'my account', 'self a/c'
+  ],
+
+  // ======================
+  // FAMILY (DEPENDENTS / FAMILY SPEND)
+  // ======================
+  cat_family: [
+    'family', 'wife', 'husband', 'son', 'daughter', 
+    'mom', 'dad', 'mother', 'father', 'parents', 
+    'papa', 'mummy', 'wedding', 'marriage', 'anniversary'
   ],
    
   // ======================
@@ -111,7 +121,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     // Restaurants & dining
     'restaur', 'restaurant', 'restro', 'dhaba',
     'hotel', 'cafe', 'bistro', 'canteen',
-    'mess', 'tiffin',
+    'mess', 'tiffin','naturals',
 
     // Generic food terms
     'food', 'eat', 'dine', 'meal',
@@ -211,7 +221,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     // Electricity & water
     'electricity', 'power',
     'bescom', 'hescom', 'gescom', 'tneb',
-    'water', 'bwssb', 'jal board',
+    'water', 'bwssb', 'jal board','urban company',
 
     // Gas & housing utilities
     'gas', 'lpg', 'indane',

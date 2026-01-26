@@ -25,7 +25,8 @@ export interface Transaction {
   source: TransactionSource;
   type: TransactionType;
   rawSms?: string;
-  isExcluded?: boolean; // New: allow users to ignore specific transactions in totals
+  isExcluded?: boolean;
+  isSeen?: boolean; // Track if the user has viewed this transaction in history
 }
 
 export interface CategorizationRule {

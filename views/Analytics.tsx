@@ -33,8 +33,14 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
       return txs
         .filter(t => {
           if (t.type !== type) return false;
-          // Logic: Filter out savings by default
-          if (type === 'Debit' && t.categoryId === 'cat_savings' && !includeSavings) return false;
+          
+          if (type === 'Debit') {
+            // Logic: Filter out savings by default unless toggled
+            if (t.categoryId === 'cat_savings' && !includeSavings) return false;
+            // Logic: Always exclude Self transfers from core spending total
+            if (t.categoryId === 'cat_self') return false;
+          }
+          
           return true;
         })
         .reduce((s, t) => s + t.amount, 0);
@@ -49,33 +55,18 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
     const monthTxs = transactions.filter(t => 
       t.timestamp >= monthStart.getTime() && 
       t.type === 'Debit' && 
-      !t.isExcluded &&
-      (includeSavings || t.categoryId !== 'cat_savings')
+      !t.isExcluded
     );
 
     return categories.map(cat => ({
       name: cat.name,
       amount: monthTxs.filter(t => t.categoryId === cat.id).reduce((s, t) => s + t.amount, 0),
-      color: cat.color
+      color: cat.color,
+      isExcluded: cat.id === 'cat_self' || (cat.id === 'cat_savings' && !includeSavings)
     })).filter(d => d.amount > 0).sort((a, b) => b.amount - a.amount);
   }, [transactions, categories, monthStart, includeSavings]);
 
-  const creditChartData = useMemo(() => {
-    const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime() && t.type === 'Credit' && !t.isExcluded);
-    const uncategorizedAmount = monthTxs.filter(t => !t.categoryId).reduce((s, t) => s + t.amount, 0);
-    const cats = categories.map(cat => ({
-      name: cat.name,
-      amount: monthTxs.filter(t => t.categoryId === cat.id).reduce((s, t) => s + t.amount, 0),
-      color: cat.color
-    })).filter(d => d.amount > 0);
-    
-    if (uncategorizedAmount > 0) {
-      cats.push({ name: 'Other Income', amount: uncategorizedAmount, color: '#94a3b8' });
-    }
-    return cats.sort((a, b) => b.amount - a.amount);
-  }, [transactions, categories, monthStart]);
-
-  // Updated to use asterisks as requested
+  // Masking with asterisks
   const mask = (val: number | string) => privacyMode ? '₹****' : `₹${val.toLocaleString()}`;
 
   return (
@@ -101,7 +92,10 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
       </section>
 
       <section className="space-y-4">
-        <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] uppercase tracking-[0.2em] px-1 text-red-500">Expense Breakdown</h3>
+        <div className="flex justify-between items-end px-1">
+          <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] uppercase tracking-[0.2em] text-red-500">Expense Breakdown</h3>
+          <p className="text-[8px] font-bold text-slate-400 uppercase">Includes Self & Savings</p>
+        </div>
         <MaterialCard className="h-56">
           {debitChartData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
@@ -111,7 +105,7 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
                 <YAxis hide={privacyMode} axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 'bold', fill: '#94a3b8' }} />
                 <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} formatter={(val: any) => [mask(val), 'Amount']} />
                 <Bar dataKey="amount" radius={[4, 4, 0, 0]}>
-                  {debitChartData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
+                  {debitChartData.map((entry, index) => <Cell key={`cell-${index}`} fill={(entry as any).isExcluded ? '#cbd5e1' : entry.color} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -121,7 +115,7 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
 
       <div className="p-6 bg-slate-100 dark:bg-slate-900 rounded-3xl text-center pb-12">
         <p className="text-[9px] font-bold text-slate-400 uppercase mb-2 tracking-widest">Trust Metrics</p>
-        <p className="text-[10px] text-slate-500 leading-relaxed italic">All cash flow analysis is performed on-device. Excluded transactions are ignored in charts.</p>
+        <p className="text-[10px] text-slate-500 leading-relaxed italic">Self transfers and non-toggled Savings are shown in charts for visibility but excluded from 'Total Spend' summaries.</p>
       </div>
     </div>
   );

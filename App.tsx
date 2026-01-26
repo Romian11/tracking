@@ -81,7 +81,6 @@ const App: React.FC = () => {
   const checkBudgetAlerts = useCallback((newTx: Transaction, currentTxs: Transaction[]) => {
     if (newTx.type !== 'Debit' || !newTx.categoryId || newTx.isExcluded) return;
     
-    // Check if category is Savings and if we should ignore it
     if (newTx.categoryId === 'cat_savings' && !includeSavings) return;
 
     const budget = budgets.find(b => b.categoryId === newTx.categoryId);
@@ -165,7 +164,8 @@ const App: React.FC = () => {
           type: parsed.type,
           rawSms: body,
           categoryId: categoryId,
-          isExcluded: false
+          isExcluded: false,
+          isSeen: false // New SMS are unseen by default
         };
         (newTx as any).signature = parsed.signature;
 
@@ -184,7 +184,6 @@ const App: React.FC = () => {
     return () => unsubscribe();
   }, [smsPermission, rules, checkBudgetAlerts]);
 
-  // --- Android ContentProvider Query ---
   const handleScanDeviceInbox = async (days: number = 30) => {
     if (!smsPermission) {
       setShowPermissionDialog(true);
@@ -222,7 +221,8 @@ const App: React.FC = () => {
               type: parsed.type,
               rawSms: body,
               categoryId: categoryId,
-              isExcluded: false
+              isExcluded: false,
+              isSeen: false // Scanned historical messages are marked as unseen initially
             };
             (tx as any).signature = parsed.signature;
             newBatch.push(tx);
@@ -269,7 +269,7 @@ const App: React.FC = () => {
         const isSameMerchantUncategorized = t.merchant.toLowerCase() === tx.merchant.toLowerCase() && !t.categoryId;
         
         if (isTarget || isSameMerchantUncategorized) {
-          return { ...t, categoryId };
+          return { ...t, categoryId, isSeen: true }; // Mark as seen when interacting
         }
         return t;
       });
@@ -286,15 +286,18 @@ const App: React.FC = () => {
       });
     }
 
-    setToast({ 
-      message: `Categorized all ${tx.merchant} transactions`, 
-      type: 'success' 
-    });
+    setToast({ message: `Categorized all ${tx.merchant} transactions`, type: 'success' });
     setTimeout(() => setToast(null), 2000);
   };
 
+  const handleMarkAllSeen = () => {
+    setTransactions(prev => prev.map(t => ({ ...t, isSeen: true })));
+    setToast({ message: "All marked as viewed", type: "success" });
+    setTimeout(() => setToast(null), 1500);
+  };
+
   const toggleExcludeTransaction = (id: string) => {
-    setTransactions(prev => prev.map(t => t.id === id ? { ...t, isExcluded: !t.isExcluded } : t));
+    setTransactions(prev => prev.map(t => t.id === id ? { ...t, isExcluded: !t.isExcluded, isSeen: true } : t));
     setToast({ message: "Transaction exclusion updated", type: "info" });
     setTimeout(() => setToast(null), 2000);
   };
@@ -314,7 +317,8 @@ const App: React.FC = () => {
       source: manualSource,
       type: manualType,
       categoryId: manualCategoryId,
-      isExcluded: false
+      isExcluded: false,
+      isSeen: true // Manual entries are seen immediately
     };
 
     checkBudgetAlerts(newTx, transactions);
@@ -328,6 +332,7 @@ const App: React.FC = () => {
   };
 
   const unreadNotifs = notifications.filter(n => !n.read).length;
+  const unseenTxCount = transactions.filter(t => t.isSeen === false).length;
 
   return (
     <div className="flex flex-col h-screen max-w-md mx-auto bg-slate-50 dark:bg-slate-950 relative border-x border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden transition-colors duration-300 font-sans">
@@ -366,7 +371,7 @@ const App: React.FC = () => {
 
       <main className="flex-1 overflow-y-auto pb-24 scroll-smooth">
         {activeView === 'dashboard' && <Dashboard transactions={transactions} categories={categories} budgets={budgets} onScanInbox={() => handleScanDeviceInbox(30)} isScanning={isScanning} onManualEntry={() => setShowManualModal(true)} uncategorizedCount={transactions.filter(t => !t.categoryId).length} onViewUncategorized={() => setActiveView('uncategorized')} privacyMode={privacyMode} smsPermission={smsPermission} includeSavings={includeSavings} />}
-        {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} />}
+        {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} includeSavings={includeSavings} onMarkAllSeen={handleMarkAllSeen} />}
         {activeView === 'uncategorized' && <UncategorizedQueue transactions={transactions.filter(t => !t.categoryId)} categories={categories} onCategorize={handleUpdateCategory} />}
         {activeView === 'manage' && (
           <Manage 
@@ -510,7 +515,13 @@ const App: React.FC = () => {
 
       <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-100 dark:border-slate-800 py-3 px-6 flex justify-between items-center z-40">
         <NavButton active={activeView === 'dashboard'} onClick={() => setActiveView('dashboard')} icon={<LayoutDashboard size={20}/>} label="Home" />
-        <NavButton active={activeView === 'transactions'} onClick={() => setActiveView('transactions')} icon={<ListOrdered size={20}/>} label="History" />
+        <NavButton 
+          active={activeView === 'transactions'} 
+          onClick={() => setActiveView('transactions')} 
+          icon={<ListOrdered size={20}/>} 
+          label="History" 
+          badge={unseenTxCount > 0} 
+        />
         <div className="relative -mt-10">
           <button 
             onClick={() => setShowManualModal(true)} 
@@ -526,9 +537,11 @@ const App: React.FC = () => {
   );
 };
 
-const NavButton = ({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) => (
-  <button onClick={onClick} className={`flex flex-col items-center gap-1 transition-colors ${active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-600'}`}>
-    {icon}<span className="text-[9px] font-black uppercase tracking-widest">{label}</span>
+const NavButton = ({ active, onClick, icon, label, badge }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string, badge?: boolean }) => (
+  <button onClick={onClick} className={`flex flex-col items-center gap-1 transition-colors relative ${active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-600'}`}>
+    {icon}
+    <span className="text-[9px] font-black uppercase tracking-widest">{label}</span>
+    {badge && <span className="absolute top-0 right-1/2 translate-x-3 w-2 h-2 bg-blue-500 rounded-full border border-white dark:border-slate-950"></span>}
   </button>
 );
 

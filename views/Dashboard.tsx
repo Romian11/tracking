@@ -39,8 +39,14 @@ const Dashboard: React.FC<DashboardProps> = ({
         .filter(t => {
           if (t.type !== type) return false;
           if (t.isExcluded) return false;
-          // Logic: Exclude savings by default unless toggle is on
-          if (type === 'Debit' && t.categoryId === 'cat_savings' && !includeSavings) return false;
+          
+          if (type === 'Debit') {
+            // Logic: Exclude savings by default unless toggle is on
+            if (t.categoryId === 'cat_savings' && !includeSavings) return false;
+            // Logic: Always exclude Self transfers from total spend calculation
+            if (t.categoryId === 'cat_self') return false;
+          }
+          
           return true;
         })
         .reduce((s, t) => s + t.amount, 0);
