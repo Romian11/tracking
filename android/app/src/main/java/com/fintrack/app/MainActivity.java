@@ -1,19 +1,27 @@
-package com.fintrack.app;// MainActivity.java
+package com.fintrack.app;
 
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+
 import com.getcapacitor.BridgeActivity;
+
 import org.json.JSONArray;
-import java.util.ArrayList;
 
 public class MainActivity extends BridgeActivity {
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // This injects the "AndroidInterface" object into your webapp's 'window'
-        bridge.getWebView().addJavascriptInterface(new NativeBridge(this), "AndroidInterface");
+
+        WebViewBridge.register(bridge.getWebView());
+        bridge.getWebView().addJavascriptInterface(
+                new NativeBridge(this),
+                "AndroidInterface"
+        );
+
+        WorkScheduler.schedule(this);
     }
 }
 
@@ -31,7 +39,7 @@ class NativeBridge {
 
         Cursor cursor = activity.getContentResolver().query(
                 uri,
-                new String[]{"body", "date"}, // 👈 explicitly request metadata
+                new String[]{"body", "date"},
                 null,
                 null,
                 "date DESC"
@@ -45,7 +53,7 @@ class NativeBridge {
             while (cursor.moveToNext() && count < 1000) {
                 try {
                     String body = cursor.getString(bodyIndex);
-                    long date = cursor.getLong(dateIndex); // 👈 SMS metadata timestamp
+                    long date = cursor.getLong(dateIndex);
 
                     org.json.JSONObject msg = new org.json.JSONObject();
                     msg.put("body", body);
