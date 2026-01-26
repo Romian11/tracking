@@ -5,9 +5,7 @@ import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
 import startOfWeek from 'date-fns/startOfWeek';
 import startOfMonth from 'date-fns/startOfMonth';
-// Fixed error: Added ShieldCheck to the lucide-react imports
-import { Smartphone, PlusCircle, ChevronRight, AlertTriangle, TrendingDown, TrendingUp, Calendar, Clock, AlertCircle, Info, Loader2, Database, ShieldCheck } from 'lucide-react';
-import { format } from 'date-fns';
+import { TrendingDown, TrendingUp, ChevronRight, AlertTriangle, Loader2, Database, ShieldCheck, Tag } from 'lucide-react';
 import { BackgroundService } from '../services/androidSystem';
 
 interface DashboardProps {
@@ -53,7 +51,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="p-4 space-y-6">
-      {/* Foreground Service Notification (System UI) */}
+      {/* Foreground Service Notification */}
       <div className="bg-slate-100/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 p-3 rounded-2xl flex items-center gap-3">
         <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg flex items-center justify-center shrink-0">
           <ShieldCheck size={16} />
@@ -66,66 +64,77 @@ const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="bg-red-600 rounded-3xl border-none text-white p-5 shadow-lg relative overflow-hidden">
+        <div className="bg-red-600 rounded-3xl text-white p-5 shadow-lg relative overflow-hidden">
           <TrendingDown className="absolute top-2 right-2 text-white/20" size={40} />
-          <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1 text-xs">Spend</p>
+          <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1">Spend (Month)</p>
           <h2 className="text-2xl font-black">{mask(stats.expense)}</h2>
         </div>
 
-        <div className="bg-emerald-600 rounded-3xl border-none text-white p-5 shadow-lg relative overflow-hidden">
+        <div className="bg-emerald-600 rounded-3xl text-white p-5 shadow-lg relative overflow-hidden">
           <TrendingUp className="absolute top-2 right-2 text-white/20" size={40} />
-          <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1 text-xs">Income</p>
+          <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1">Income (Month)</p>
           <h2 className="text-2xl font-black">{mask(stats.income)}</h2>
         </div>
       </div>
 
-      {/* Primary Discovery Controls */}
-      <div className="grid grid-cols-2 gap-3">
-        <button 
-          onClick={onScanInbox} 
-          disabled={isScanning}
-          className="flex flex-col items-center gap-2 p-5 bg-blue-600 text-white rounded-3xl shadow-lg active:scale-95 transition-all disabled:opacity-50"
-        >
-          {isScanning ? <Loader2 size={24} className="animate-spin" /> : <Database size={24} />}
-          <span className="text-[10px] uppercase tracking-widest font-black text-center leading-tight">Scan Device Inbox</span>
-        </button>
+      {/* Action Centers */}
+      <div className="space-y-3">
+        {uncategorizedCount > 0 && (
+          <MaterialCard 
+            onClick={onViewUncategorized} 
+            className="bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-900/30 flex items-center justify-between p-5 cursor-pointer animate-in fade-in slide-in-from-top-4 duration-500"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center shadow-inner">
+                <Tag size={24} />
+              </div>
+              <div>
+                <p className="font-black text-amber-900 dark:text-amber-200 text-sm">Action Required</p>
+                <p className="text-amber-700 dark:text-amber-400 text-[10px] font-bold uppercase tracking-tight">
+                  {uncategorizedCount} Uncategorized Transaction{uncategorizedCount > 1 ? 's' : ''}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="text-amber-400" size={20} />
+          </MaterialCard>
+        )}
 
-        <button 
-          onClick={onManualEntry} 
-          className="flex flex-col items-center gap-2 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-3xl shadow-sm active:scale-95 transition-all"
-        >
-          <PlusCircle size={24} />
-          <span className="text-[10px] uppercase tracking-widest font-black text-center leading-tight">Add Manual Entry</span>
-        </button>
+        <div className="grid grid-cols-2 gap-3">
+          <button 
+            onClick={onScanInbox} 
+            disabled={isScanning}
+            className="flex flex-col items-center gap-2 p-5 bg-blue-600 text-white rounded-3xl shadow-lg active:scale-95 transition-all disabled:opacity-50"
+          >
+            {isScanning ? <Loader2 size={24} className="animate-spin" /> : <Database size={24} />}
+            <span className="text-[10px] uppercase tracking-widest font-black text-center leading-tight">Sync Inbox</span>
+          </button>
+
+          <button 
+            onClick={onManualEntry} 
+            className="flex flex-col items-center gap-2 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-3xl shadow-sm active:scale-95 transition-all"
+          >
+            <div className="w-6 h-6 bg-slate-100 dark:bg-slate-800 rounded-lg flex items-center justify-center mb-1">
+              <TrendingDown size={14} className="text-slate-500" />
+            </div>
+            <span className="text-[10px] uppercase tracking-widest font-black text-center leading-tight">Log Manual Entry</span>
+          </button>
+        </div>
       </div>
 
-      {uncategorizedCount > 0 && (
-        <MaterialCard onClick={onViewUncategorized} className="bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-900/30 flex items-center justify-between p-4 cursor-pointer">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center"><AlertTriangle size={24} /></div>
-            <div>
-              <p className="font-black text-amber-900 dark:text-amber-200 text-sm">{uncategorizedCount} Pending Review</p>
-              <p className="text-amber-700 dark:text-amber-400 text-[10px] font-medium uppercase tracking-tight">Requires manual category selection</p>
-            </div>
-          </div>
-          <ChevronRight className="text-amber-400" size={20} />
-        </MaterialCard>
-      )}
-
-      {/* Budgets */}
+      {/* Budgets Section */}
       <section className="space-y-4">
         <div className="flex items-center justify-between px-1">
-          <h3 className="font-black text-slate-800 dark:text-slate-200 text-lg tracking-tight uppercase text-[11px] tracking-[0.1em]">Spend Limits</h3>
-          <div className="flex bg-slate-200/50 dark:bg-slate-800 p-1 rounded-xl">
+          <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] tracking-[0.2em] uppercase">Expense Thresholds</h3>
+          <div className="flex bg-slate-200/50 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
             <button 
               onClick={() => setBudgetTab('weekly')}
-              className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${budgetTab === 'weekly' ? 'bg-white dark:bg-slate-700 text-blue-600' : 'text-slate-500'}`}
+              className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${budgetTab === 'weekly' ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
             >
               Weekly
             </button>
             <button 
               onClick={() => setBudgetTab('monthly')}
-              className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${budgetTab === 'monthly' ? 'bg-white dark:bg-slate-700 text-blue-600' : 'text-slate-500'}`}
+              className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${budgetTab === 'monthly' ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
             >
               Monthly
             </button>
@@ -144,30 +153,17 @@ const Dashboard: React.FC<DashboardProps> = ({
               <BudgetProgressBar 
                 current={b.spent} 
                 limit={b.currentLimit || 0} 
-                label={privacyMode ? 'Limit' : `${budgetTab} usage`} 
+                label={privacyMode ? 'Threshold' : `${budgetTab} usage`} 
                 color={b.cat?.color || '#3b82f6'} 
               />
             </MaterialCard>
           )) : (
-            <div className="text-center py-10 bg-slate-100 dark:bg-slate-900/50 rounded-3xl text-slate-400 text-[10px] font-bold uppercase tracking-widest border-2 border-dashed border-slate-200 dark:border-slate-800">
+            <div className="text-center py-10 bg-slate-100/50 dark:bg-slate-900/30 rounded-3xl text-slate-400 text-[10px] font-bold uppercase tracking-widest border-2 border-dashed border-slate-200 dark:border-slate-800">
               No active {budgetTab} limits
             </div>
           )}
         </div>
       </section>
-
-      {/* Discovery Summary */}
-      <div className="p-5 bg-blue-50 dark:bg-blue-900/20 rounded-3xl border border-blue-100 dark:border-blue-800/50 flex gap-4">
-        <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center shrink-0">
-          <Smartphone size={20} />
-        </div>
-        <div>
-          <h4 className="font-bold text-blue-900 dark:text-blue-200 text-xs">Direct SMS Discovery</h4>
-          <p className="text-blue-700 dark:text-blue-400 text-[10px] leading-relaxed mt-1">
-            FinTrack scans your system's SMS database using Android ContentResolver. All parsing happens locally on your hardware.
-          </p>
-        </div>
-      </div>
     </div>
   );
 };

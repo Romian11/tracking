@@ -2,7 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { Transaction, Category } from '../types';
 import { format } from 'date-fns';
-import { Search, Trash2, Calendar, MoreVertical, X, Info, Tag, CreditCard, Clock, MessageSquare } from 'lucide-react';
+import { Search, Trash2, Calendar, MoreVertical, X, Info, Tag, CreditCard, Clock, MessageSquare, Filter } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
 interface TransactionListProps {
@@ -16,6 +16,7 @@ interface TransactionListProps {
 const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onDelete, onUpdateCategory, privacyMode }) => {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [filterType, setFilterType] = useState<'All' | 'Debit' | 'Credit' | 'Uncategorized'>('All');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [detailTxId, setDetailTxId] = useState<string | null>(null);
 
@@ -23,10 +24,16 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
     return transactions.filter(t => {
       const matchesSearch = t.merchant.toLowerCase().includes(search.toLowerCase()) || 
                             t.amount.toString().includes(search);
+      
+      let matchesFilter = true;
+      if (filterType === 'Debit') matchesFilter = t.type === 'Debit';
+      else if (filterType === 'Credit') matchesFilter = t.type === 'Credit';
+      else if (filterType === 'Uncategorized') matchesFilter = !t.categoryId;
+
       const matchesCat = !activeCategory || t.categoryId === activeCategory;
-      return matchesSearch && matchesCat;
+      return matchesSearch && matchesFilter && matchesCat;
     });
-  }, [transactions, search, activeCategory]);
+  }, [transactions, search, filterType, activeCategory]);
 
   const detailTx = useMemo(() => transactions.find(t => t.id === detailTxId), [transactions, detailTxId]);
 
@@ -39,17 +46,35 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
           <input type="text" placeholder="Search history..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-11 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-2xl shadow-sm outline-none focus:ring-2 focus:ring-blue-100 transition-all" />
         </div>
+
+        {/* Primary Filter Tabs */}
+        <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
+          {(['All', 'Debit', 'Credit', 'Uncategorized'] as const).map(f => (
+            <button
+              key={f}
+              onClick={() => { setFilterType(f); setActiveCategory(null); }}
+              className={`flex-1 py-2 text-[10px] font-black uppercase tracking-tight rounded-lg transition-all ${filterType === f ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
+            >
+              {f === 'Debit' ? 'Expenses' : f === 'Credit' ? 'Income' : f}
+            </button>
+          ))}
+        </div>
+
+        {/* Category Pill Filters */}
         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          <button onClick={() => setActiveCategory(null)} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all ${!activeCategory ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>All</button>
+          <button onClick={() => setActiveCategory(null)} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all ${!activeCategory ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>All Categories</button>
           {categories.map(cat => (
-            <button key={cat.id} onClick={() => setActiveCategory(cat.id)} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all flex items-center gap-1.5 ${activeCategory === cat.id ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>{cat.icon} {cat.name}</button>
+            <button key={cat.id} onClick={() => { setActiveCategory(cat.id); setFilterType('All'); }} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all flex items-center gap-1.5 ${activeCategory === cat.id ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>{cat.icon} {cat.name}</button>
           ))}
         </div>
       </div>
 
       <div className="space-y-3">
         {filtered.length === 0 ? (
-          <div className="text-center py-20 text-slate-400">No matching entries found</div>
+          <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+            <Filter size={40} className="opacity-10 mb-2" />
+            <p className="text-sm font-bold">No transactions found</p>
+          </div>
         ) : (
           filtered.map(t => {
             const cat = categories.find(c => c.id === t.categoryId);
@@ -79,6 +104,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                     </button>
                   </div>
                 </div>
+                
                 <div className="flex justify-between items-center mt-4 pt-3 border-t border-slate-50 dark:border-slate-800">
                   <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${cat ? 'bg-slate-100 dark:bg-slate-800 text-slate-600' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700'}`}>{cat?.name || 'Uncategorized'}</span>
                   {isEditing && (
@@ -90,6 +116,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                     </button>
                   )}
                 </div>
+
                 {isEditing && (
                   <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 animate-in slide-in-from-top-2" onClick={(e) => e.stopPropagation()}>
                     <p className="text-[10px] font-bold text-slate-400 uppercase mb-3">Change Category</p>
@@ -119,7 +146,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                 {categories.find(c => c.id === detailTx.categoryId)?.icon || '❓'}
               </div>
               <h3 className="text-xl font-black text-slate-900 dark:text-slate-100">{detailTx.merchant}</h3>
-              <p className="text-3xl font-black text-blue-600 dark:text-blue-400 mt-2">{mask(detailTx.amount)}</p>
+              <p className={`text-3xl font-black mt-2 ${detailTx.type === 'Debit' ? 'text-red-500' : 'text-emerald-500'}`}>{mask(detailTx.amount)}</p>
             </div>
 
             <div className="space-y-4">
