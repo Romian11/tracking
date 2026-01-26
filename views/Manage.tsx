@@ -3,11 +3,9 @@ import React, { useState, useMemo } from 'react';
 import { Category, Budget, CategorizationRule, AppNotification } from '../types';
 import { MaterialCard } from '../components/MaterialCard';
 import { Target, TrendingUp, Calendar, Shield, Trash2, Zap, Info, Moon, Sun, Plus, X, LayoutGrid, Lock, Smartphone, Database, Bell, CheckCircle2, ShieldCheck, Activity, BrainCircuit, History } from 'lucide-react';
-// Using subpath imports for date-fns functions to fix "no exported member" errors
-import { format } from 'date-fns';
-import endOfMonth from 'date-fns/endOfMonth';
+// Corrected: Use specific subpath for startOfMonth while keeping others as named imports from the main module.
+import { format, endOfMonth, differenceInCalendarWeeks } from 'date-fns';
 import startOfMonth from 'date-fns/startOfMonth';
-import differenceInCalendarWeeks from 'date-fns/differenceInCalendarWeeks';
 import { DEFAULT_CATEGORIES } from '../constants';
 import { AndroidOS } from '../services/androidSystem';
 
@@ -40,7 +38,7 @@ const Manage: React.FC<ManageProps> = ({
   const defaultIds = useMemo(() => DEFAULT_CATEGORIES.map(c => c.id), []);
   const weeksInCurrentMonth = useMemo(() => {
     const now = new Date();
-    // Using subpath imports for date-fns functions to resolve "no exported member" errors
+    // Corrected: differenceInCalendarWeeks, endOfMonth, and startOfMonth are now callable functions
     return differenceInCalendarWeeks(endOfMonth(now), startOfMonth(now), { weekStartsOn: 1 }) + 1;
   }, []);
 

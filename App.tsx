@@ -1,6 +1,6 @@
 
+// Corrected: Use specific subpath imports for date-fns functions to fix "no exported member" and call signature issues.
 import { format } from 'date-fns';
-// Using subpath imports for date-fns functions to fix "no exported member" errors
 import subDays from 'date-fns/subDays';
 import startOfMonth from 'date-fns/startOfMonth';
 import startOfWeek from 'date-fns/startOfWeek';
@@ -99,6 +99,7 @@ const App: React.FC = () => {
     const catName = cat?.name || 'Category';
 
     const now = new Date();
+    // Corrected: Using named imports for startOfWeek and startOfMonth
     const weekStart = startOfWeek(now, { weekStartsOn: 1 }).getTime();
     const monthStart = startOfMonth(now).getTime();
     const weekId = format(now, "yyyy-'W'ww");
@@ -194,7 +195,7 @@ const App: React.FC = () => {
     }
 
     setIsScanning(true);
-    // Use subDays instead of startOfMonth to get a broader window for the first-time user
+    // Corrected: Using subpath import for subDays
     const scanBoundary = subDays(new Date(), days).getTime();
 
     try {
