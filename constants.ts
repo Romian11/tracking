@@ -20,7 +20,7 @@ export const UNCATEGORIZED_ID = 'uncategorized';
 export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
   cat_income: [
     'salary', 'payroll', 'stipend', 'pension', 'bonus', 'refund', 
-    'cashback', 'reversal', 'interest credited', 'divident', 'received from'
+    'cashback', 'reversal', 'interest credited', 'divident'
   ],
   cat_food: [
     'zomato', 'swiggy', 'eatclub', 'box8', 'fasos', 'behrouz',
@@ -57,7 +57,9 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'tatasky', 'dth', 'dish tv', 'sun direct', 'insurance', 'premium', 'policy'
   ],
   cat_finance: [
-    'tax', 'gst', 'tds', 'fee', 'charges', 'bank', 'credit card', 'debit card', 
-    'statement', 'emi', 'loan', 'mortgage', 'mutual fund', 'stocks', 'share'
+    // We removed 'bank' from here because it causes false positives in P2P transfers 
+    // where the sender's bank is mentioned (e.g., "From HDFC Bank").
+    'income tax', 'gst payment', 'tds', 'processing fee', 'late fee', 'penalty', 
+    'mutual fund', 'stocks', 'brokerage', 'demat', 'emi payment', 'loan disbursement'
   ]
 };
