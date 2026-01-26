@@ -4,7 +4,7 @@ import { Transaction, Category } from '../types';
 import { format } from 'date-fns';
 import {startOfWeek} from 'date-fns/startOfWeek';
 import {startOfMonth} from 'date-fns/startOfMonth';
-import { Search, Trash2, Calendar, MoreVertical, X, Info, Tag, CreditCard, Clock, MessageSquare, Filter, TrendingDown, TrendingUp, CalendarDays, SortAsc, SortDesc, ArrowDownUp } from 'lucide-react';
+import { Search, Trash2, Calendar, MoreVertical, X, Info, Tag, CreditCard, Clock, MessageSquare, Filter, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
 interface TransactionListProps {
@@ -15,7 +15,7 @@ interface TransactionListProps {
   privacyMode: boolean;
 }
 
-type SortBy = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc';
+type SortBy = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc';
 
 const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onDelete, onUpdateCategory, privacyMode }) => {
   const [search, setSearch] = useState('');
@@ -56,8 +56,8 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
       switch (sortBy) {
         case 'date-desc': return b.timestamp - a.timestamp;
         case 'date-asc': return a.timestamp - b.timestamp;
-        case 'amount-desc': return b.amount - a.amount;
-        case 'amount-asc': return a.amount - b.amount;
+        case 'name-asc': return a.merchant.localeCompare(b.merchant);
+        case 'name-desc': return b.merchant.localeCompare(a.merchant);
         default: return 0;
       }
     });
@@ -67,7 +67,6 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
   const detailTx = useMemo(() => transactions.find(t => t.id === detailTxId), [transactions, detailTxId]);
 
-  // --- Summary Totals ---
   const periodSummary = useMemo(() => {
     const baseSet = transactions.filter(t => {
       let matchesFilter = true;
@@ -100,10 +99,10 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
   const getSortLabel = (s: SortBy) => {
     switch (s) {
-      case 'date-desc': return 'Newest';
-      case 'date-asc': return 'Oldest';
-      case 'amount-desc': return 'Highest';
-      case 'amount-asc': return 'Lowest';
+      case 'date-desc': return 'Newest First';
+      case 'date-asc': return 'Oldest First';
+      case 'name-asc': return 'Name (A-Z)';
+      case 'name-desc': return 'Name (Z-A)';
     }
   };
 
@@ -123,10 +122,9 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
             </button>
           </div>
 
-          {/* Sort Options Backdrop Overlay */}
           {showSortOptions && (
               <div className="absolute top-16 right-0 w-48 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                {(['date-desc', 'date-asc', 'amount-desc', 'amount-asc'] as SortBy[]).map(s => (
+                {(['date-desc', 'date-asc', 'name-asc', 'name-desc'] as SortBy[]).map(s => (
                     <button
                         key={s}
                         onClick={() => { setSortBy(s); setShowSortOptions(false); }}
@@ -138,7 +136,6 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
               </div>
           )}
 
-          {/* Primary Filter Tabs */}
           <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
             {(['All', 'Debit', 'Credit', 'Uncategorized'] as const).map(f => (
                 <button
@@ -151,7 +148,6 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
             ))}
           </div>
 
-          {/* Category Pill Filters */}
           <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
             <button onClick={() => { setActiveCategory(null); setTimeFrame('all'); }} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all ${!activeCategory ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>All Categories</button>
             {categories.map(cat => (
@@ -160,13 +156,11 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           </div>
         </div>
 
-        {/* Interactive Dynamic Summary Card */}
         <div className="animate-in fade-in slide-in-from-top-2 duration-500">
           <MaterialCard
               className={`border-none shadow-lg transition-colors overflow-hidden relative p-0 ${activeCatObj ? '' : 'bg-slate-900 text-white dark:bg-slate-800'}`}
               style={activeCatObj ? { backgroundColor: activeCatObj.color, color: 'white' } : {}}
           >
-            {/* Decorative background element */}
             <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
               {filterType === 'Credit' ? <TrendingUp size={80} /> : <TrendingDown size={80} />}
             </div>
@@ -203,7 +197,6 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           </MaterialCard>
         </div>
 
-        {/* Filter Info Bar */}
         <div className="flex items-center justify-between px-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
           <div className="flex items-center gap-2">
             <CalendarDays size={14} className="text-blue-500" />
@@ -279,7 +272,6 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           )}
         </div>
 
-        {/* Detail Modal */}
         {detailTx && (
             <div className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-white dark:bg-slate-900 w-full max-sm rounded-[2.5rem] p-8 shadow-2xl animate-in fade-in zoom-in duration-300 relative">
