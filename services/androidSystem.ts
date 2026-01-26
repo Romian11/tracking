@@ -12,19 +12,18 @@ class AndroidOSBridge {
   private listeners: SmsListener[] = [];
 
   constructor() {
-    /**
-     * NATIVE CALLBACK
-     * body: The text of the SMS
-     * systemTimestamp: Optional epoch from Android BroadcastReceiver
-     */
+    console.info("[Bridge] Initializing AndroidOSBridge...");
     (window as any).onNativeSms = (body: string, systemTimestamp?: number) => {
+      console.log(`[Bridge] NATIVE EVENT: Incoming SMS received. Timestamp: ${systemTimestamp}`);
       this.handleIncomingSms(body, systemTimestamp);
     };
   }
 
   public subscribeToSms(callback: SmsListener) {
+    console.debug("[Bridge] New component subscribed to SMS events.");
     this.listeners.push(callback);
     return () => {
+      console.debug("[Bridge] Component unsubscribed from SMS events.");
       this.listeners = this.listeners.filter(l => l !== callback);
     };
   }
@@ -32,41 +31,66 @@ class AndroidOSBridge {
   private handleIncomingSms(body: string, systemTimestamp?: number) {
     const parsed = parseSms(body);
     if (parsed) {
-      this.listeners.forEach(listener => listener(body, parsed, systemTimestamp));
+      console.log("[Bridge] Dispatching parsed transaction to", this.listeners.length, "listeners.");
+      // Prioritize the date found inside the SMS content
+      const finalTimestamp = parsed.extractedTimestamp || systemTimestamp || Date.now();
+      this.listeners.forEach(listener => listener(body, parsed, finalTimestamp));
+    } else {
+      console.debug("[Bridge] SMS received but parser returned null (not a transaction).");
     }
   }
 
-  public async queryInbox(): Promise<{body: string, parsed: any, timestamp: number}[]> {
+  /**
+   * Queries the system inbox. 
+   * @param startTime Only process messages on or after this epoch timestamp.
+   */
+  public async queryInbox(startTime?: number): Promise<{body: string, parsed: any, timestamp: number}[]> {
     const native = (window as any).AndroidInterface;
+    console.info(`[Bridge] Requesting SMS Inbox query${startTime ? ' from ' + new Date(startTime).toLocaleDateString() : ''}...`);
     
     if (native && typeof native.getSmsInbox === 'function') {
       try {
         const jsonString = native.getSmsInbox();
-        // Assume native layer returns list of {body, date} objects
+        console.debug("[Bridge] Received JSON payload from AndroidInterface.");
         const messages: (string | NativeSms)[] = JSON.parse(jsonString);
         
-        return messages.map(msg => {
-          const body = typeof msg === 'string' ? msg : msg.body;
-          const systemDate = typeof msg === 'string' ? Date.now() : msg.date;
-          const parsed = parseSms(body);
-          
-          return {
-            body,
-            parsed,
-            // Priority: Date extracted from text -> Date from system DB
-            timestamp: parsed?.extractedTimestamp || systemDate
-          };
-        }).filter(item => item.parsed !== null);
+        console.log(`[Bridge] Processing ${messages.length} system messages.`);
+        
+        return messages
+          .map(msg => {
+            const body = typeof msg === 'string' ? msg : msg.body;
+            const systemDate = typeof msg === 'string' ? Date.now() : msg.date;
+            
+            const parsed = parseSms(body);
+            if (!parsed) return null;
+
+            // CRITICAL: Prioritize historical date extracted from text over current system delivery date
+            const finalTimestamp = parsed.extractedTimestamp || systemDate;
+
+            // Skip messages strictly before the requested startTime (based on final determined date)
+            if (startTime && finalTimestamp < startTime) return null;
+
+            return {
+              body,
+              parsed,
+              timestamp: finalTimestamp
+            };
+          })
+          .filter(item => item !== null) as {body: string, parsed: any, timestamp: number}[];
       } catch (e) {
-        console.error("Native Telephony Provider Query Failed:", e);
+        console.error("[Bridge] Native Telephony Provider Query Failed:", e);
         return [];
       }
+    } else {
+      console.warn("[Bridge] AndroidInterface.getSmsInbox is not available. Native environment check failed.");
     }
     return [];
   }
 
   public isNative(): boolean {
-    return typeof (window as any).AndroidInterface !== 'undefined';
+    const check = typeof (window as any).AndroidInterface !== 'undefined';
+    console.debug(`[Bridge] Native Environment Check: ${check}`);
+    return check;
   }
 }
 

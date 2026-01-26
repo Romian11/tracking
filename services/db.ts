@@ -10,57 +10,103 @@ const STORAGE_KEYS = {
   ALERTS: 'fintrack_alerts',
   NOTIFICATIONS: 'fintrack_notifications',
   THEME: 'fintrack_theme',
-  SMS_PERMISSION: 'fintrack_sms_permission'
+  SMS_PERMISSION: 'fintrack_sms_permission',
+  INCLUDE_SAVINGS: 'fintrack_include_savings'
+};
+
+const logOp = (op: string, key: string, data?: any) => {
+  console.debug(`[DB] ${op} - ${key}`, data ? `(Size: ${JSON.stringify(data).length} bytes)` : '');
 };
 
 export const DB = {
-  getTransactions: (): Transaction[] => 
-    JSON.parse(localStorage.getItem(STORAGE_KEYS.TRANSACTIONS) || '[]'),
+  getTransactions: (): Transaction[] => {
+    logOp('READ', STORAGE_KEYS.TRANSACTIONS);
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.TRANSACTIONS) || '[]');
+  },
   
-  saveTransactions: (txs: Transaction[]) => 
-    localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(txs)),
+  saveTransactions: (txs: Transaction[]) => {
+    logOp('WRITE', STORAGE_KEYS.TRANSACTIONS, txs);
+    localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(txs));
+  },
 
   getCategories: (): Category[] => {
+    logOp('READ', STORAGE_KEYS.CATEGORIES);
     const stored = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
     return stored ? JSON.parse(stored) : DEFAULT_CATEGORIES;
   },
 
-  saveCategories: (cats: Category[]) => 
-    localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(cats)),
+  saveCategories: (cats: Category[]) => {
+    logOp('WRITE', STORAGE_KEYS.CATEGORIES, cats);
+    localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(cats));
+  },
 
-  getRules: (): CategorizationRule[] => 
-    JSON.parse(localStorage.getItem(STORAGE_KEYS.RULES) || '[]'),
+  getRules: (): CategorizationRule[] => {
+    logOp('READ', STORAGE_KEYS.RULES);
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.RULES) || '[]');
+  },
 
-  saveRules: (rules: CategorizationRule[]) => 
-    localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(rules)),
+  saveRules: (rules: CategorizationRule[]) => {
+    logOp('WRITE', STORAGE_KEYS.RULES, rules);
+    localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(rules));
+  },
 
-  getBudgets: (): Budget[] => 
-    JSON.parse(localStorage.getItem(STORAGE_KEYS.BUDGETS) || '[]'),
+  getBudgets: (): Budget[] => {
+    logOp('READ', STORAGE_KEYS.BUDGETS);
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.BUDGETS) || '[]');
+  },
 
-  saveBudgets: (budgets: Budget[]) => 
-    localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(budgets)),
+  saveBudgets: (budgets: Budget[]) => {
+    logOp('WRITE', STORAGE_KEYS.BUDGETS, budgets);
+    localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(budgets));
+  },
 
-  getAlerts: (): AlertState[] => 
-    JSON.parse(localStorage.getItem(STORAGE_KEYS.ALERTS) || '[]'),
+  getAlerts: (): AlertState[] => {
+    logOp('READ', STORAGE_KEYS.ALERTS);
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.ALERTS) || '[]');
+  },
 
-  saveAlerts: (alerts: AlertState[]) => 
-    localStorage.setItem(STORAGE_KEYS.ALERTS, JSON.stringify(alerts)),
+  saveAlerts: (alerts: AlertState[]) => {
+    logOp('WRITE', STORAGE_KEYS.ALERTS, alerts);
+    localStorage.setItem(STORAGE_KEYS.ALERTS, JSON.stringify(alerts));
+  },
 
-  getNotifications: (): AppNotification[] => 
-    JSON.parse(localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS) || '[]'),
+  getNotifications: (): AppNotification[] => {
+    logOp('READ', STORAGE_KEYS.NOTIFICATIONS);
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS) || '[]');
+  },
 
-  saveNotifications: (notifs: AppNotification[]) => 
-    localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(notifs)),
+  saveNotifications: (notifs: AppNotification[]) => {
+    logOp('WRITE', STORAGE_KEYS.NOTIFICATIONS, notifs);
+    localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(notifs));
+  },
 
-  getTheme: (): 'light' | 'dark' => 
-    (localStorage.getItem(STORAGE_KEYS.THEME) as 'light' | 'dark') || 'light',
+  getTheme: (): 'light' | 'dark' => {
+    const val = (localStorage.getItem(STORAGE_KEYS.THEME) as 'light' | 'dark') || 'light';
+    logOp('READ_THEME', STORAGE_KEYS.THEME, val);
+    return val;
+  },
 
-  saveTheme: (theme: 'light' | 'dark') => 
-    localStorage.setItem(STORAGE_KEYS.THEME, theme),
+  saveTheme: (theme: 'light' | 'dark') => {
+    logOp('WRITE_THEME', STORAGE_KEYS.THEME, theme);
+    localStorage.setItem(STORAGE_KEYS.THEME, theme);
+  },
 
-  getSmsPermission: (): boolean => 
-    localStorage.getItem(STORAGE_KEYS.SMS_PERMISSION) === 'granted',
+  getSmsPermission: (): boolean => {
+    const val = localStorage.getItem(STORAGE_KEYS.SMS_PERMISSION) === 'granted';
+    logOp('READ_PERM', STORAGE_KEYS.SMS_PERMISSION, val);
+    return val;
+  },
 
-  saveSmsPermission: (granted: boolean) => 
-    localStorage.setItem(STORAGE_KEYS.SMS_PERMISSION, granted ? 'granted' : 'denied')
+  saveSmsPermission: (granted: boolean) => {
+    logOp('WRITE_PERM', STORAGE_KEYS.SMS_PERMISSION, granted);
+    localStorage.setItem(STORAGE_KEYS.SMS_PERMISSION, granted ? 'granted' : 'denied');
+  },
+
+  getIncludeSavings: (): boolean => {
+    return localStorage.getItem(STORAGE_KEYS.INCLUDE_SAVINGS) === 'true';
+  },
+
+  saveIncludeSavings: (include: boolean) => {
+    localStorage.setItem(STORAGE_KEYS.INCLUDE_SAVINGS, include ? 'true' : 'false');
+  }
 };
