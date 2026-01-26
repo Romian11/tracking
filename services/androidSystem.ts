@@ -1,30 +1,27 @@
 
 import { parseSms } from './smsParser';
 
-type SmsListener = (message: string, parsed: any) => void;
+type SmsListener = (message: string, parsed: any, systemTimestamp?: number) => void;
 
-/**
- * ANDROID OS BRIDGE (NATIVE PRODUCTION VERSION)
- * Communicates with the Native Kotlin layer via the window.AndroidInterface.
- */
+interface NativeSms {
+  body: string;
+  date: number; // Milliseconds epoch
+}
+
 class AndroidOSBridge {
   private listeners: SmsListener[] = [];
 
   constructor() {
     /**
      * NATIVE CALLBACK
-     * This is called directly by the Android BroadcastReceiver (Kotlin).
-     * Example Kotlin: webView.evaluateJavascript("window.onNativeSms('$smsBody')", null)
+     * body: The text of the SMS
+     * systemTimestamp: Optional epoch from Android BroadcastReceiver
      */
-    (window as any).onNativeSms = (body: string) => {
-      this.handleIncomingSms(body);
+    (window as any).onNativeSms = (body: string, systemTimestamp?: number) => {
+      this.handleIncomingSms(body, systemTimestamp);
     };
   }
 
-  /**
-   * BROADCAST RECEIVER BRIDGE
-   * Subscribers (like App.tsx) use this to react to real-time SMS alerts.
-   */
   public subscribeToSms(callback: SmsListener) {
     this.listeners.push(callback);
     return () => {
@@ -32,45 +29,42 @@ class AndroidOSBridge {
     };
   }
 
-  private handleIncomingSms(body: string) {
+  private handleIncomingSms(body: string, systemTimestamp?: number) {
     const parsed = parseSms(body);
     if (parsed) {
-      this.listeners.forEach(listener => listener(body, parsed));
+      this.listeners.forEach(listener => listener(body, parsed, systemTimestamp));
     }
   }
 
-  /**
-   * CONTENT RESOLVER BRIDGE
-   * Queries the real Android Telephony Content Provider for existing messages.
-   */
-  public async queryInbox(): Promise<{body: string, parsed: any}[]> {
+  public async queryInbox(): Promise<{body: string, parsed: any, timestamp: number}[]> {
     const native = (window as any).AndroidInterface;
     
     if (native && typeof native.getSmsInbox === 'function') {
       try {
-        // Fetch raw JSON string from Kotlin Bridge
         const jsonString = native.getSmsInbox();
-        const messages: string[] = JSON.parse(jsonString);
+        // Assume native layer returns list of {body, date} objects
+        const messages: (string | NativeSms)[] = JSON.parse(jsonString);
         
-        // Deterministically parse and filter only financial transactions
-        return messages.map(body => ({
-          body,
-          parsed: parseSms(body)
-        })).filter(item => item.parsed !== null);
+        return messages.map(msg => {
+          const body = typeof msg === 'string' ? msg : msg.body;
+          const systemDate = typeof msg === 'string' ? Date.now() : msg.date;
+          const parsed = parseSms(body);
+          
+          return {
+            body,
+            parsed,
+            // Priority: Date extracted from text -> Date from system DB
+            timestamp: parsed?.extractedTimestamp || systemDate
+          };
+        }).filter(item => item.parsed !== null);
       } catch (e) {
         console.error("Native Telephony Provider Query Failed:", e);
         return [];
       }
-    } else {
-      console.warn("Native Android Interface not detected. Ensure app is running inside the Android WebView wrapper.");
-      return [];
     }
+    return [];
   }
 
-  /**
-   * NATIVE CHECK
-   * Returns true if the app is successfully bridged to Android Hardware.
-   */
   public isNative(): boolean {
     return typeof (window as any).AndroidInterface !== 'undefined';
   }

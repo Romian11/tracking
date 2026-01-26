@@ -4,7 +4,7 @@ import { Category, Budget, CategorizationRule, AppNotification } from '../types'
 import { MaterialCard } from '../components/MaterialCard';
 import { Target, TrendingUp, Calendar, Shield, Trash2, Zap, Info, Moon, Sun, Plus, X, LayoutGrid, Lock, Smartphone, Database, Bell, CheckCircle2, ShieldCheck, Activity, BrainCircuit } from 'lucide-react';
 import { endOfMonth, differenceInCalendarWeeks, format } from 'date-fns';
-import startOfMonth from 'date-fns/startOfMonth';
+import {startOfMonth} from 'date-fns/startOfMonth';
 import { DEFAULT_CATEGORIES } from '../constants';
 import { AndroidOS } from '../services/androidSystem';
 

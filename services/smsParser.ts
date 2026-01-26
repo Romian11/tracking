@@ -1,14 +1,16 @@
 
 import { TransactionSource, TransactionType } from '../types';
 import { GLOBAL_KEYWORD_RULES } from '../constants';
+import { parse, isValid } from 'date-fns';
 
 interface ParsedTransaction {
   amount: number;
   merchant: string;
   source: TransactionSource;
   type: TransactionType;
-  signature: string; // Hash for idempotency
+  signature: string;
   suggestedCategoryId?: string;
+  extractedTimestamp?: number;
 }
 
 function generateSignature(text: string): string {
@@ -22,11 +24,37 @@ function generateSignature(text: string): string {
 }
 
 /**
- * Runs deterministic keyword matching against the merchant name and SMS body.
+ * Deterministically attempts to find a date in the SMS body.
+ * Supports common Indian bank formats: DD-MMM-YY, DD/MM/YY, DD-MM-YYYY
  */
+function extractDate(body: string): number | undefined {
+  const patterns = [
+    // DD-MMM-YY (12-OCT-23)
+    { regex: /(\d{1,2})-([A-Za-z]{3})-(\d{2,4})/, format: 'dd-MMM-yy' },
+    // DD/MM/YY or DD/MM/YYYY
+    { regex: /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/, format: 'dd/MM/yy' },
+    // DD-MM-YY or DD-MM-YYYY
+    { regex: /(\d{1,2})-(\d{1,2})-(\d{2,4})/, format: 'dd-MM-yy' }
+  ];
+
+  for (const p of patterns) {
+    const match = body.match(p.regex);
+    if (match) {
+      try {
+        const dateStr = match[0];
+        // Note: For 2-digit years, date-fns handles them relative to current century
+        const parsed = parse(dateStr.toUpperCase(), p.format, new Date());
+        if (isValid(parsed)) return parsed.getTime();
+      } catch (e) {
+        continue;
+      }
+    }
+  }
+  return undefined;
+}
+
 function findCategoryByKeywords(merchant: string, body: string): string | undefined {
   const input = (merchant + " " + body).toLowerCase();
-  
   for (const [categoryId, keywords] of Object.entries(GLOBAL_KEYWORD_RULES)) {
     if (keywords.some(keyword => input.includes(keyword.toLowerCase()))) {
       return categoryId;
@@ -38,14 +66,8 @@ function findCategoryByKeywords(merchant: string, body: string): string | undefi
 export function parseSms(body: string): ParsedTransaction | null {
   const lowercaseBody = body.toLowerCase();
   
-  const debitKeywords = [
-    'debited', 'spent', 'paid', 'sent', 'transfer', 'txn of', 
-    'deducted', 'e-mandate', 'mandate', 'autopay', 'trf to', 'purchase', 'paying'
-  ];
-  
-  const creditKeywords = [
-    'credited', 'received', 'deposited', 'added to', 'refund', 'reversal'
-  ];
+  const debitKeywords = ['debited', 'spent', 'paid', 'sent', 'transfer', 'txn of', 'deducted', 'purchase', 'paying'];
+  const creditKeywords = ['credited', 'received', 'deposited', 'added to', 'refund', 'reversal'];
 
   const isDebit = debitKeywords.some(k => lowercaseBody.includes(k));
   const isCredit = creditKeywords.some(k => lowercaseBody.includes(k));
@@ -60,40 +82,26 @@ export function parseSms(body: string): ParsedTransaction | null {
   }
 
   if (!amountMatch) return null;
-  const amountStr = amountMatch[1].replace(/,/g, '');
-  const amount = parseFloat(amountStr);
-
+  const amount = parseFloat(amountMatch[1].replace(/,/g, ''));
   if (isNaN(amount)) return null;
 
   let merchant = 'Unknown Merchant';
   if (type === 'Debit') {
     const upiMatch = body.match(/(?:to|at|transfer to|trf to)\s+([^.\n\r]+?)\s+(on|at|ref|vpa|from|date|using|via|link)/i);
-    const simplePaidMatch = body.match(/(?:paid|spent|sent)\s+(?:rs\.?|inr|₹)?\s?[\d,.]+\s+(?:to|at)\s+([^.\n\r]+?)(?:\s|$)/i);
-    
-    if (upiMatch) merchant = upiMatch[1].trim();
-    else if (simplePaidMatch) merchant = simplePaidMatch[1].trim();
-    else {
-      const afterPaid = body.split(/paid\s+to|spent\s+at|sent\s+to/i)[1];
-      if (afterPaid) merchant = afterPaid.split(/[.,\n\r]/)[0].trim();
-    }
+    const infoMatch = body.match(/Info:\s*([^.\n\r]+?)(?:\.|:|$|Avl)/i);
+    merchant = (upiMatch?.[1] || infoMatch?.[1] || 'Unknown').trim();
   } else {
     const fromMatch = body.match(/from\s+([^.\n\r]+?)\s+(on|at|ref|to|date|via)/i);
-    const byMatch = body.match(/by\s+([^.\n\r]+?)\s+(on|at|ref|date|via)/i);
-    merchant = (fromMatch?.[1] || byMatch?.[1] || 'Income Source').trim();
+    merchant = (fromMatch?.[1] || 'Income Source').trim();
   }
 
-  merchant = merchant.split(/\s(refno|ref|on|at|date|if|using|a\/c|acct|via|using|vpa|linked)\b/i)[0].trim();
-  merchant = merchant.replace(/\s+via\s+upi$/i, '').trim();
-
-  if (merchant.length > 30) merchant = merchant.substring(0, 30) + '...';
+  merchant = merchant.split(/\s(refno|ref|on|at|date|if|using|a\/c|acct|via|vpa|linked)\b/i)[0].trim();
+  if (merchant.length > 40) merchant = merchant.substring(0, 40) + '...';
 
   let source: TransactionSource = 'Bank';
-  if (lowercaseBody.includes('upi') || lowercaseBody.includes('vpa') || lowercaseBody.includes('gpay') || lowercaseBody.includes('phonepe') || lowercaseBody.includes('paytm')) {
+  if (lowercaseBody.includes('upi') || lowercaseBody.includes('vpa') || lowercaseBody.includes('gpay')) {
     source = 'UPI';
   }
-
-  // DETECT CATEGORY VIA DETERMINISTIC KEYWORDS
-  const suggestedCategoryId = findCategoryByKeywords(merchant, body);
 
   return { 
     amount, 
@@ -101,6 +109,7 @@ export function parseSms(body: string): ParsedTransaction | null {
     source, 
     type, 
     signature: generateSignature(body),
-    suggestedCategoryId
+    suggestedCategoryId: findCategoryByKeywords(merchant, body),
+    extractedTimestamp: extractDate(body)
   };
 }
