@@ -41,42 +41,42 @@ class AndroidOSBridge {
   }
 
   /**
-   * Queries the system inbox. 
+   * Queries the system inbox.
    * @param startTime Only process messages on or after this epoch timestamp.
    */
   public async queryInbox(startTime?: number): Promise<{body: string, parsed: any, timestamp: number}[]> {
     const native = (window as any).AndroidInterface;
     console.info(`[Bridge] Requesting SMS Inbox query${startTime ? ' from ' + new Date(startTime).toLocaleDateString() : ''}...`);
-    
+
     if (native && typeof native.getSmsInbox === 'function') {
       try {
         const jsonString = native.getSmsInbox();
         console.debug("[Bridge] Received JSON payload from AndroidInterface.");
         const messages: (string | NativeSms)[] = JSON.parse(jsonString);
-        
+
         console.log(`[Bridge] Processing ${messages.length} system messages.`);
-        
+
         return messages
-          .map(msg => {
-            const body = typeof msg === 'string' ? msg : msg.body;
-            const systemDate = typeof msg === 'string' ? Date.now() : msg.date;
-            
-            const parsed = parseSms(body);
-            if (!parsed) return null;
+            .map(msg => {
+              const body = typeof msg === 'string' ? msg : msg.body;
+              const systemDate = typeof msg === 'string' ? Date.now() : msg.date;
 
-            // CRITICAL: Prioritize historical date extracted from text over current system delivery date
-            const finalTimestamp = parsed.extractedTimestamp || systemDate;
+              const parsed = parseSms(body);
+              if (!parsed) return null;
 
-            // Skip messages strictly before the requested startTime (based on final determined date)
-            if (startTime && finalTimestamp < startTime) return null;
+              // CRITICAL: Prioritize historical date extracted from text over current system delivery date
+              const finalTimestamp = parsed.extractedTimestamp || systemDate;
 
-            return {
-              body,
-              parsed,
-              timestamp: finalTimestamp
-            };
-          })
-          .filter(item => item !== null) as {body: string, parsed: any, timestamp: number}[];
+              // Skip messages strictly before the requested startTime (based on final determined date)
+              if (startTime && finalTimestamp < startTime) return null;
+
+              return {
+                body,
+                parsed,
+                timestamp: finalTimestamp
+              };
+            })
+            .filter(item => item !== null) as {body: string, parsed: any, timestamp: number}[];
       } catch (e) {
         console.error("[Bridge] Native Telephony Provider Query Failed:", e);
         return [];
@@ -95,10 +95,3 @@ class AndroidOSBridge {
 }
 
 export const AndroidOS = new AndroidOSBridge();
-
-export const BackgroundService = {
-  getServiceName: () => "com.android.providers.telephony",
-  getNotificationText: () => AndroidOS.isNative() 
-    ? "FinTrack: Hardware SMS Interception Active" 
-    : "FinTrack: Native Bridge Disconnected"
-};

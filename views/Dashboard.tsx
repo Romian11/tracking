@@ -3,10 +3,9 @@ import React, { useMemo, useState } from 'react';
 import { Transaction, Category, Budget } from '../types';
 import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
-import startOfWeek from 'date-fns/startOfWeek';
-import startOfMonth from 'date-fns/startOfMonth';
-import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, ShieldCheck, Tag, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { BackgroundService } from '../services/androidSystem';
+import {startOfWeek} from 'date-fns/startOfWeek';
+import {startOfMonth} from 'date-fns/startOfMonth';
+import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, Tag, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -22,11 +21,11 @@ interface DashboardProps {
   includeSavings: boolean;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ 
-  transactions, categories, budgets, onScanInbox, isScanning, onManualEntry, uncategorizedCount, onViewUncategorized, privacyMode, smsPermission, includeSavings
-}) => {
+const Dashboard: React.FC<DashboardProps> = ({
+                                               transactions, categories, budgets, onScanInbox, isScanning, onManualEntry, uncategorizedCount, onViewUncategorized, privacyMode, smsPermission, includeSavings
+                                             }) => {
   const [budgetTab, setBudgetTab] = useState<'weekly' | 'monthly'>('weekly');
-  
+
   const monthStart = startOfMonth(new Date());
   const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
 
@@ -36,18 +35,18 @@ const Dashboard: React.FC<DashboardProps> = ({
   const stats = useMemo(() => {
     const calc = (txs: Transaction[], type: 'Debit' | 'Credit') => {
       return txs
-        .filter(t => {
-          if (t.type !== type) return false;
-          if (t.isExcluded) return false;
-          
-          if (type === 'Debit') {
-            if (t.categoryId === 'cat_savings' && !includeSavings) return false;
-            if (t.categoryId === 'cat_self') return false;
-          }
-          
-          return true;
-        })
-        .reduce((s, t) => s + t.amount, 0);
+          .filter(t => {
+            if (t.type !== type) return false;
+            if (t.isExcluded) return false;
+
+            if (type === 'Debit') {
+              if (t.categoryId === 'cat_savings' && !includeSavings) return false;
+              if (t.categoryId === 'cat_self') return false;
+            }
+
+            return true;
+          })
+          .reduce((s, t) => s + t.amount, 0);
     };
 
     return {
@@ -61,8 +60,8 @@ const Dashboard: React.FC<DashboardProps> = ({
     return budgets.map(b => {
       const cat = categories.find(c => c.id === b.categoryId);
       const spent = periodTxs
-        .filter(t => t.categoryId === b.categoryId && t.type === 'Debit' && !t.isExcluded)
-        .reduce((s, t) => s + t.amount, 0);
+          .filter(t => t.categoryId === b.categoryId && t.type === 'Debit' && !t.isExcluded)
+          .reduce((s, t) => s + t.amount, 0);
       const limit = budgetTab === 'weekly' ? b.weeklyLimit : b.monthlyLimit;
       return { ...b, cat, spent, currentLimit: limit };
     }).filter(b => b.cat && b.currentLimit);
@@ -71,145 +70,133 @@ const Dashboard: React.FC<DashboardProps> = ({
   const mask = (val: number) => privacyMode ? '₹****' : `₹${val.toLocaleString('en-IN')}`;
 
   return (
-    <div className="p-4 space-y-6">
-      <div className="bg-slate-100/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 p-3 rounded-2xl flex items-center gap-3">
-        <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg flex items-center justify-center shrink-0">
-          <ShieldCheck size={16} />
-        </div>
-        <div className="flex-1 overflow-hidden">
-          <p className="text-[10px] font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider">{BackgroundService.getServiceName()}</p>
-          <p className="text-[9px] text-slate-500 dark:text-slate-400 truncate">{BackgroundService.getNotificationText()}</p>
-        </div>
-        <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-red-600 rounded-3xl text-white p-5 shadow-lg relative overflow-hidden">
-          <TrendingDown className="absolute top-2 right-2 text-white/20" size={40} />
-          <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1">Spend (Month)</p>
-          <h2 className="text-2xl font-black">{mask(stats.expense)}</h2>
-        </div>
-
-        <div className="bg-emerald-600 rounded-3xl text-white p-5 shadow-lg relative overflow-hidden">
-          <TrendingUp className="absolute top-2 right-2 text-white/20" size={40} />
-          <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1">Income (Month)</p>
-          <h2 className="text-2xl font-black">{mask(stats.income)}</h2>
-        </div>
-      </div>
-
-      <div className="space-y-3">
-        {uncategorizedCount > 0 && (
-          <MaterialCard 
-            onClick={onViewUncategorized} 
-            className="bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-900/30 flex items-center justify-between p-5 cursor-pointer animate-in fade-in slide-in-from-top-4 duration-500"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center shadow-inner">
-                <Tag size={24} />
-              </div>
-              <div>
-                <p className="font-black text-amber-900 dark:text-amber-200 text-sm">Action Required</p>
-                <p className="text-amber-700 dark:text-amber-400 text-[10px] font-bold uppercase tracking-tight">
-                  {uncategorizedCount} Uncategorized Transaction{uncategorizedCount > 1 ? 's' : ''}
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="text-amber-400" size={20} />
-          </MaterialCard>
-        )}
-
+      <div className="p-4 space-y-6">
         <div className="grid grid-cols-2 gap-3">
-          <button 
-            onClick={onScanInbox} 
-            disabled={isScanning}
-            className="flex flex-col items-center gap-2 p-5 bg-blue-600 text-white rounded-3xl shadow-lg active:scale-95 transition-all disabled:opacity-50"
-          >
-            {isScanning ? <Loader2 size={24} className="animate-spin" /> : <Database size={24} />}
-            <span className="text-[10px] uppercase tracking-widest font-black text-center leading-tight">Sync Inbox</span>
-          </button>
+          <div className="bg-red-600 rounded-3xl text-white p-5 shadow-lg relative overflow-hidden">
+            <TrendingDown className="absolute top-2 right-2 text-white/20" size={40} />
+            <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1">Spend (Month)</p>
+            <h2 className="text-2xl font-black">{mask(stats.expense)}</h2>
+          </div>
 
-          <button 
-            onClick={onManualEntry} 
-            className="flex flex-col items-center gap-2 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-3xl shadow-sm active:scale-95 transition-all"
-          >
-            <div className="w-6 h-6 bg-slate-100 dark:bg-slate-800 rounded-lg flex items-center justify-center mb-1">
-              <TrendingDown size={14} className="text-slate-500" />
-            </div>
-            <span className="text-[10px] uppercase tracking-widest font-black text-center leading-tight">Log Manual Entry</span>
-          </button>
+          <div className="bg-emerald-600 rounded-3xl text-white p-5 shadow-lg relative overflow-hidden">
+            <TrendingUp className="absolute top-2 right-2 text-white/20" size={40} />
+            <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1">Income (Month)</p>
+            <h2 className="text-2xl font-black">{mask(stats.income)}</h2>
+          </div>
         </div>
-      </div>
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between px-1">
-          <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] tracking-[0.2em] uppercase">Expense Thresholds</h3>
-          <div className="flex bg-slate-200/50 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
-            <button 
-              onClick={() => setBudgetTab('weekly')}
-              className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${budgetTab === 'weekly' ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
+        <div className="space-y-3">
+          {uncategorizedCount > 0 && (
+              <MaterialCard
+                  onClick={onViewUncategorized}
+                  className="bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-900/30 flex items-center justify-between p-5 cursor-pointer animate-in fade-in slide-in-from-top-4 duration-500"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center shadow-inner">
+                    <Tag size={24} />
+                  </div>
+                  <div>
+                    <p className="font-black text-amber-900 dark:text-amber-200 text-sm">Action Required</p>
+                    <p className="text-amber-700 dark:text-amber-400 text-[10px] font-bold uppercase tracking-tight">
+                      {uncategorizedCount} Uncategorized Transaction{uncategorizedCount > 1 ? 's' : ''}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="text-amber-400" size={20} />
+              </MaterialCard>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+                onClick={onScanInbox}
+                disabled={isScanning}
+                className="flex flex-col items-center gap-2 p-5 bg-blue-600 text-white rounded-3xl shadow-lg active:scale-95 transition-all disabled:opacity-50"
             >
-              Weekly
+              {isScanning ? <Loader2 size={24} className="animate-spin" /> : <Database size={24} />}
+              <span className="text-[10px] uppercase tracking-widest font-black text-center leading-tight">Sync Inbox</span>
             </button>
-            <button 
-              onClick={() => setBudgetTab('monthly')}
-              className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${budgetTab === 'monthly' ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
+
+            <button
+                onClick={onManualEntry}
+                className="flex flex-col items-center gap-2 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-3xl shadow-sm active:scale-95 transition-all"
             >
-              Monthly
+              <div className="w-6 h-6 bg-slate-100 dark:bg-slate-800 rounded-lg flex items-center justify-center mb-1">
+                <TrendingDown size={14} className="text-slate-500" />
+              </div>
+              <span className="text-[10px] uppercase tracking-widest font-black text-center leading-tight">Log Manual Entry</span>
             </button>
           </div>
         </div>
-        
-        <div className="space-y-3">
-          {displayedBudgets.length > 0 ? displayedBudgets.map(b => {
-            const isExceeded = b.spent > (b.currentLimit || 0);
-            // Savings and Finance are "Goal" categories where exceeding is positive
-            const isGoalCategory = b.categoryId === 'cat_savings' || b.categoryId === 'cat_finance';
-            
-            let cardStyle = 'border-none shadow-md';
-            if (isExceeded) {
-              if (isGoalCategory) {
-                cardStyle = 'border-2 border-emerald-500 dark:border-emerald-600 bg-emerald-50/50 dark:bg-emerald-900/10 shadow-emerald-500/10';
-              } else {
-                cardStyle = 'border-2 border-red-500 dark:border-red-600 bg-red-50/50 dark:bg-red-900/10 shadow-red-500/10';
-              }
-            }
 
-            return (
-              <MaterialCard 
-                key={b.categoryId} 
-                className={`space-y-3 shadow-md transition-all duration-300 ${cardStyle}`}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] tracking-[0.2em] uppercase">Expense Thresholds</h3>
+            <div className="flex bg-slate-200/50 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+              <button
+                  onClick={() => setBudgetTab('weekly')}
+                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${budgetTab === 'weekly' ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">{b.cat?.icon}</span>
-                    <span className={`font-bold ${isExceeded ? (isGoalCategory ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400') : 'text-slate-700 dark:text-slate-200'}`}>
+                Weekly
+              </button>
+              <button
+                  onClick={() => setBudgetTab('monthly')}
+                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${budgetTab === 'monthly' ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
+              >
+                Monthly
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {displayedBudgets.length > 0 ? displayedBudgets.map(b => {
+              const isExceeded = b.spent > (b.currentLimit || 0);
+              const isGoalCategory = b.categoryId === 'cat_savings' || b.categoryId === 'cat_finance';
+
+              let cardStyle = 'border-none shadow-md';
+              if (isExceeded) {
+                if (isGoalCategory) {
+                  cardStyle = 'border-2 border-emerald-500 dark:border-emerald-600 bg-emerald-50/50 dark:bg-emerald-900/10 shadow-emerald-500/10';
+                } else {
+                  cardStyle = 'border-2 border-red-500 dark:border-red-600 bg-red-50/50 dark:bg-red-900/10 shadow-red-500/10';
+                }
+              }
+
+              return (
+                  <MaterialCard
+                      key={b.categoryId}
+                      className={`space-y-3 shadow-md transition-all duration-300 ${cardStyle}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-2xl">{b.cat?.icon}</span>
+                        <span className={`font-bold ${isExceeded ? (isGoalCategory ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400') : 'text-slate-700 dark:text-slate-200'}`}>
                       {b.cat?.name}
                     </span>
-                  </div>
-                  {isExceeded && (
-                    <div className={`flex items-center gap-1.5 px-2.5 py-1 ${isGoalCategory ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'} rounded-full text-[10px] font-black uppercase tracking-widest animate-pulse`}>
-                      {isGoalCategory ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
-                      {isGoalCategory ? 'Goal Reached' : 'Exceeded'}
+                      </div>
+                      {isExceeded && (
+                          <div className={`flex items-center gap-1.5 px-2.5 py-1 ${isGoalCategory ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'} rounded-full text-[10px] font-black uppercase tracking-widest animate-pulse`}>
+                            {isGoalCategory ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+                            {isGoalCategory ? 'Goal Reached' : 'Exceeded'}
+                          </div>
+                      )}
                     </div>
-                  )}
+                    <BudgetProgressBar
+                        current={b.spent}
+                        limit={b.currentLimit || 0}
+                        label={privacyMode ? 'Threshold' : `${budgetTab} usage`}
+                        color={b.cat?.color || '#3b82f6'}
+                        isGoal={isGoalCategory}
+                    />
+                  </MaterialCard>
+              );
+            }) : (
+                <div className="text-center py-10 bg-slate-100/50 dark:bg-slate-900/30 rounded-3xl text-slate-400 text-[10px] font-bold uppercase tracking-widest border-2 border-dashed border-slate-200 dark:border-slate-800">
+                  No active {budgetTab} limits
                 </div>
-                <BudgetProgressBar 
-                  current={b.spent} 
-                  limit={b.currentLimit || 0} 
-                  label={privacyMode ? 'Threshold' : `${budgetTab} usage`} 
-                  color={b.cat?.color || '#3b82f6'}
-                  isGoal={isGoalCategory}
-                />
-              </MaterialCard>
-            );
-          }) : (
-            <div className="text-center py-10 bg-slate-100/50 dark:bg-slate-900/30 rounded-3xl text-slate-400 text-[10px] font-bold uppercase tracking-widest border-2 border-dashed border-slate-200 dark:border-slate-800">
-              No active {budgetTab} limits
-            </div>
-          )}
-        </div>
-      </section>
-    </div>
+            )}
+          </div>
+        </section>
+      </div>
   );
 };
 
