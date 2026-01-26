@@ -3,6 +3,7 @@ import { Category } from './types';
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat_income', name: 'Income', icon: '💰', color: '#10b981' },
+  { id: 'cat_savings', name: 'Savings', icon: '🏦', color: '#0d9488' },
   { id: 'cat_food', name: 'Food', icon: '🍕', color: '#ef4444' },
   { id: 'cat_transport', name: 'Transport', icon: '🚗', color: '#3b82f6' },
   { id: 'cat_rent', name: 'Rent', icon: '🏠', color: '#8b5cf6' },
@@ -22,6 +23,10 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'salary', 'payroll', 'stipend', 'pension', 'bonus', 'refund', 
     'cashback', 'reversal', 'interest credited', 'divident'
   ],
+  cat_savings: [
+    'lic', 'fixed deposit', 'fd', 'mutual fund', 'investment', 'nps', 
+    'ppf', 'rd', 'provident fund', 'pf', 'sip', 'insurance premium', 'policy'
+  ],
   cat_food: [
     'zomato', 'swiggy', 'eatclub', 'box8', 'fasos', 'behrouz',
     'restaur', 'restaurant', 'restro', 'dhaba', 'hotel', 'cafe',
@@ -30,7 +35,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'subway', 'starbucks', 'ccd', 'barista', 'dunkin',
     'haldiram', 'bikaner', 'wow momo', 'momo', 'chaat',
     'sweet', 'sweets', 'mithai', 'bakery', 'bake', 'cake', 'pastry',
-    'zepto', 'blinkit', 'instamart', 'bigbasket', 'bbnow'
+    'zepto', 'blinkit', 'instamart', 'bigbasket', 'bbnow', 'juice'
   ],
   cat_transport: [
     'uber', 'ola', 'rapido', 'auto', 'rickshaw', 'cab', 'taxi',
@@ -47,7 +52,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'dmart', 'reliance', 'reliance smart', 'more', 'spencer',
     'mall', 'store', 'mart', 'supermarket',
     'croma', 'reliance digital', 'poorvika', 'sangeetha', 'apple',
-    'samsung', 'oneplus', 'mi store'
+    'samsung', 'oneplus', 'mi store', 'saree'
   ],
   cat_bills: [
     'airtel', 'jio', 'vodafone', 'idea', 'vi', 'bsnl',
@@ -57,8 +62,6 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'tatasky', 'dth', 'dish tv', 'sun direct', 'insurance', 'premium', 'policy'
   ],
   cat_finance: [
-    // We removed 'bank' from here because it causes false positives in P2P transfers 
-    // where the sender's bank is mentioned (e.g., "From HDFC Bank").
     'income tax', 'gst payment', 'tds', 'processing fee', 'late fee', 'penalty', 
     'mutual fund', 'stocks', 'brokerage', 'demat', 'emi payment', 'loan disbursement'
   ]

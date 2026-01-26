@@ -160,7 +160,6 @@ const App: React.FC = () => {
           id: crypto.randomUUID(),
           amount: parsed.amount,
           merchant: parsed.merchant,
-          // PRIORITY: System SMS Date > Parsed Text Date > Now
           timestamp: systemTimestamp || parsed.extractedTimestamp || Date.now(),
           source: parsed.source,
           type: parsed.type,
@@ -192,16 +191,27 @@ const App: React.FC = () => {
     }
 
     setIsScanning(true);
+    const monthStartBoundary = startOfMonth(new Date()).getTime();
+
     try {
-      const discovered = await AndroidOS.queryInbox();
+      // The bridge returns all discovered items
+      const discovered = await AndroidOS.queryInbox(monthStartBoundary);
       
       setTransactions(prev => {
+        let totalProcessed = 0;
+        let newlyAdded = 0;
         const newBatch: TransactionWithSignature[] = [];
+
         discovered.forEach(({ body, parsed, timestamp }) => {
+          totalProcessed++;
+          // Rule: Message must be on or after the 1st of the month
+          if (timestamp < monthStartBoundary) return;
+
           const isDuplicate = prev.some(t => t.signature === parsed.signature) || 
                               newBatch.some(t => t.signature === parsed.signature);
           
           if (!isDuplicate) {
+            newlyAdded++;
             const userRule = rules.find(r => r.merchantName.toLowerCase() === parsed.merchant.toLowerCase());
             const categoryId = userRule ? userRule.categoryId : (parsed.suggestedCategoryId || null);
 
@@ -209,7 +219,7 @@ const App: React.FC = () => {
               id: crypto.randomUUID(),
               amount: parsed.amount,
               merchant: parsed.merchant,
-              timestamp: timestamp || Date.now(), 
+              timestamp: timestamp, 
               source: parsed.source,
               type: parsed.type,
               signature: parsed.signature,
@@ -219,16 +229,14 @@ const App: React.FC = () => {
           }
         });
 
-        // Sort by timestamp descending
         const combined = [...newBatch, ...prev].sort((a, b) => b.timestamp - a.timestamp);
 
-        if (newBatch.length > 0) {
-          setToast({ message: `Imported ${newBatch.length} historical transactions`, type: 'success' });
-          setTimeout(() => setToast(null), 3000);
-        } else {
-          setToast({ message: "No new transactions found in inbox", type: 'info' });
-          setTimeout(() => setToast(null), 3000);
-        }
+        // Enhanced diagnostic feedback
+        setToast({ 
+          message: `Scanned ${totalProcessed} msgs. Found ${newlyAdded} new transactions.`, 
+          type: newlyAdded > 0 ? 'success' : 'info' 
+        });
+        setTimeout(() => setToast(null), 5000);
 
         return combined;
       });
