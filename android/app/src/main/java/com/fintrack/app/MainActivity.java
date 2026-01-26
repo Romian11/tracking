@@ -33,7 +33,7 @@ class NativeBridge {
         if (cursor != null) {
             int bodyIndex = cursor.getColumnIndex("body");
             int count = 0;
-            while (cursor.moveToNext() && count < 1000) { // Limit to 100 messages for speed
+            while (cursor.moveToNext() && count < 1000) { // Limit to 1000 messages for speed
                 String body = cursor.getString(bodyIndex);
                 messages.add(body);
                 count++;

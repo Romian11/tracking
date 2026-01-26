@@ -142,14 +142,14 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
 
   cat_bills: [
     // Mobile & telecom
-    'airtel', 'jio', 'vodafone', 'idea', 'vi', 'bsnl',
+    'airtel', 'jio', 'vodafone', 'idea', 'vi', 'bsnl','recharge',
 
     // Electricity & water
     'electricity', 'power', 'bescom', 'hescom', 'gescom', 'tneb',
     'water', 'bwssb', 'jal board',
 
     // Gas
-    'gas', 'lpg', 'indane', 'bharat gas', 'hp gas',
+    'gas', 'lpg', 'indane', 'bharat gas', 'hp gas','mygate',
 
     // Internet & TV
     'broadband', 'fiber', 'wifi', 'act fibernet', 'jio fiber',

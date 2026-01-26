@@ -6,8 +6,8 @@ import { Target, TrendingUp, Calendar, Shield, Trash2, Zap, Info, Moon, Sun, Plu
 // Using subpath imports for date-fns functions to fix "no exported member" errors
 import { format } from 'date-fns';
 import endOfMonth from 'date-fns/endOfMonth';
-import differenceInCalendarWeeks from 'date-fns/differenceInCalendarWeeks';
 import startOfMonth from 'date-fns/startOfMonth';
+import differenceInCalendarWeeks from 'date-fns/differenceInCalendarWeeks';
 import { DEFAULT_CATEGORIES } from '../constants';
 import { AndroidOS } from '../services/androidSystem';
 
@@ -40,6 +40,7 @@ const Manage: React.FC<ManageProps> = ({
   const defaultIds = useMemo(() => DEFAULT_CATEGORIES.map(c => c.id), []);
   const weeksInCurrentMonth = useMemo(() => {
     const now = new Date();
+    // Using subpath imports for date-fns functions to resolve "no exported member" errors
     return differenceInCalendarWeeks(endOfMonth(now), startOfMonth(now), { weekStartsOn: 1 }) + 1;
   }, []);
 
