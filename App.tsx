@@ -1,4 +1,9 @@
 
+import { format } from 'date-fns';
+// Using subpath imports for date-fns functions to fix "no exported member" errors
+import subDays from 'date-fns/subDays';
+import startOfMonth from 'date-fns/startOfMonth';
+import startOfWeek from 'date-fns/startOfWeek';
 import React, { useState, useEffect, useCallback, useLayoutEffect } from 'react';
 import { 
   LayoutDashboard, 
@@ -18,7 +23,8 @@ import {
   AlertCircle,
   ShieldAlert,
   Save,
-  ChevronDown
+  ChevronDown,
+  History
 } from 'lucide-react';
 import { 
   Transaction, 
@@ -32,9 +38,6 @@ import {
 } from './types';
 import { DB } from './services/db';
 import { AndroidOS, BackgroundService } from './services/androidSystem';
-import { format } from 'date-fns';
-import startOfWeek from 'date-fns/startOfWeek';
-import startOfMonth from 'date-fns/startOfMonth';
 
 // --- Views ---
 import Dashboard from './views/Dashboard';
@@ -184,28 +187,32 @@ const App: React.FC = () => {
   }, [smsPermission, rules, checkBudgetAlerts]);
 
   // --- Android ContentProvider Query ---
-  const handleScanDeviceInbox = async () => {
+  const handleScanDeviceInbox = async (days: number = 30) => {
     if (!smsPermission) {
       setShowPermissionDialog(true);
       return;
     }
 
     setIsScanning(true);
-    const monthStartBoundary = startOfMonth(new Date()).getTime();
+    // Use subDays instead of startOfMonth to get a broader window for the first-time user
+    const scanBoundary = subDays(new Date(), days).getTime();
 
     try {
-      // The bridge returns all discovered items
-      const discovered = await AndroidOS.queryInbox(monthStartBoundary);
+      const discovered = await AndroidOS.queryInbox(scanBoundary);
       
       setTransactions(prev => {
         let totalProcessed = 0;
         let newlyAdded = 0;
+        let dateSkipped = 0;
         const newBatch: TransactionWithSignature[] = [];
 
         discovered.forEach(({ body, parsed, timestamp }) => {
           totalProcessed++;
-          // Rule: Message must be on or after the 1st of the month
-          if (timestamp < monthStartBoundary) return;
+          
+          if (timestamp < scanBoundary) {
+            dateSkipped++;
+            return;
+          }
 
           const isDuplicate = prev.some(t => t.signature === parsed.signature) || 
                               newBatch.some(t => t.signature === parsed.signature);
@@ -231,9 +238,8 @@ const App: React.FC = () => {
 
         const combined = [...newBatch, ...prev].sort((a, b) => b.timestamp - a.timestamp);
 
-        // Enhanced diagnostic feedback
         setToast({ 
-          message: `Scanned ${totalProcessed} msgs. Found ${newlyAdded} new transactions.`, 
+          message: `Read ${totalProcessed} msgs. Added ${newlyAdded} new transactions.`, 
           type: newlyAdded > 0 ? 'success' : 'info' 
         });
         setTimeout(() => setToast(null), 5000);
@@ -318,7 +324,7 @@ const App: React.FC = () => {
           <div className="flex items-center gap-2">
             {smsPermission && (
               <div className="flex items-center gap-1 text-[9px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-full border border-emerald-100 dark:border-emerald-800">
-                <Zap size={10} /> SYSTEM SYNCED
+                <Zap size={10} /> SYSTEM ACTIVE
               </div>
             )}
             <ShieldCheck size={14} className={smsPermission ? "text-blue-500" : "text-slate-300"} />
@@ -343,7 +349,7 @@ const App: React.FC = () => {
       </header>
 
       <main className="flex-1 overflow-y-auto pb-24 scroll-smooth">
-        {activeView === 'dashboard' && <Dashboard transactions={transactions} categories={categories} budgets={budgets} onScanInbox={handleScanDeviceInbox} isScanning={isScanning} onManualEntry={() => setShowManualModal(true)} uncategorizedCount={transactions.filter(t => !t.categoryId).length} onViewUncategorized={() => setActiveView('uncategorized')} privacyMode={privacyMode} smsPermission={smsPermission} />}
+        {activeView === 'dashboard' && <Dashboard transactions={transactions} categories={categories} budgets={budgets} onScanInbox={() => handleScanDeviceInbox(30)} isScanning={isScanning} onManualEntry={() => setShowManualModal(true)} uncategorizedCount={transactions.filter(t => !t.categoryId).length} onViewUncategorized={() => setActiveView('uncategorized')} privacyMode={privacyMode} smsPermission={smsPermission} />}
         {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onDelete={(id) => setTransactions(prev => prev.filter(t => t.id !== id))} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} />}
         {activeView === 'uncategorized' && <UncategorizedQueue transactions={transactions.filter(t => !t.categoryId)} categories={categories} onCategorize={handleUpdateCategory} />}
         {activeView === 'manage' && (
@@ -363,6 +369,7 @@ const App: React.FC = () => {
             onToggleSmsPermission={() => setSmsPermission(!smsPermission)} 
             notifications={notifications}
             onMarkRead={(id) => setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n))}
+            onDeepScan={() => handleScanDeviceInbox(90)}
           />
         )}
         {activeView === 'analytics' && <Analytics transactions={transactions} categories={categories} privacyMode={privacyMode} />}
@@ -456,7 +463,7 @@ const App: React.FC = () => {
 
       {/* Permission Dialog */}
       {showPermissionDialog && (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-md flex items-center justify-center p-6">
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-6">
           <div className="bg-white dark:bg-slate-900 w-full max-sm rounded-[2.5rem] p-8 shadow-2xl flex flex-col items-center text-center">
             <div className="w-20 h-20 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-[2rem] flex items-center justify-center mb-6">
               <ShieldAlert size={40} />

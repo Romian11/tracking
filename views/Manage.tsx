@@ -2,9 +2,12 @@
 import React, { useState, useMemo } from 'react';
 import { Category, Budget, CategorizationRule, AppNotification } from '../types';
 import { MaterialCard } from '../components/MaterialCard';
-import { Target, TrendingUp, Calendar, Shield, Trash2, Zap, Info, Moon, Sun, Plus, X, LayoutGrid, Lock, Smartphone, Database, Bell, CheckCircle2, ShieldCheck, Activity, BrainCircuit } from 'lucide-react';
-import { endOfMonth, differenceInCalendarWeeks, format } from 'date-fns';
-import {startOfMonth} from 'date-fns/startOfMonth';
+import { Target, TrendingUp, Calendar, Shield, Trash2, Zap, Info, Moon, Sun, Plus, X, LayoutGrid, Lock, Smartphone, Database, Bell, CheckCircle2, ShieldCheck, Activity, BrainCircuit, History } from 'lucide-react';
+// Using subpath imports for date-fns functions to fix "no exported member" errors
+import { format } from 'date-fns';
+import endOfMonth from 'date-fns/endOfMonth';
+import differenceInCalendarWeeks from 'date-fns/differenceInCalendarWeeks';
+import startOfMonth from 'date-fns/startOfMonth';
 import { DEFAULT_CATEGORIES } from '../constants';
 import { AndroidOS } from '../services/androidSystem';
 
@@ -24,10 +27,11 @@ interface ManageProps {
   onToggleSmsPermission: () => void;
   notifications: AppNotification[];
   onMarkRead: (id: string) => void;
+  onDeepScan?: () => void;
 }
 
 const Manage: React.FC<ManageProps> = ({ 
-  categories, budgets, onUpdateBudgets, onAddCategory, onDeleteCategory, rules, onDeleteRule, privacyMode, theme, onToggleTheme, smsPermission, onToggleSmsPermission, notifications, onMarkRead
+  categories, budgets, onUpdateBudgets, onAddCategory, onDeleteCategory, rules, onDeleteRule, privacyMode, theme, onToggleTheme, smsPermission, onToggleSmsPermission, notifications, onMarkRead, onDeepScan
 }) => {
   const [activeTab, setActiveTab] = useState<'budgets' | 'alerts' | 'app' | 'categories'>('budgets');
   const [showAddCatModal, setShowAddCatModal] = useState(false);
@@ -102,17 +106,20 @@ const Manage: React.FC<ManageProps> = ({
 
             <div className="flex items-center justify-between pt-6 border-t border-slate-100 dark:border-slate-800">
               <div className="flex gap-3 items-center">
-                <div className="w-10 h-10 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl flex items-center justify-center">
-                  <BrainCircuit size={20} />
+                <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center">
+                  <History size={20} />
                 </div>
                 <div>
-                  <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">Keyword Engine</p>
-                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">v2.0 Native Dictionary</p>
+                  <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">Deep System Scan</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">Import last 90 days</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-full border border-blue-100 dark:border-blue-800">
-                <span className="text-[9px] font-black text-blue-600 dark:text-blue-400">DETERMINISTIC</span>
-              </div>
+              <button 
+                onClick={onDeepScan}
+                className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all shadow-md shadow-blue-500/20"
+              >
+                Scan Now
+              </button>
             </div>
 
             <div className="flex items-center justify-between pt-6 border-t border-slate-100 dark:border-slate-800">
