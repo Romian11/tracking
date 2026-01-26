@@ -1,0 +1,17 @@
+
+{
+  "name": "FinTrack Android",
+  "description": "Privacy-first personal finance tracker that interfaces with the Android Telephony Provider.",
+  "requestFramePermissions": [
+    "sms"
+  ],
+  "android": {
+    "permissions": [
+      "android.permission.RECEIVE_SMS",
+      "android.permission.READ_SMS"
+    ],
+    "features": [
+      "android.hardware.telephony"
+    ]
+  }
+}

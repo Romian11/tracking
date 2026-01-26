@@ -1,0 +1,275 @@
+
+import React, { useState, useMemo } from 'react';
+import { Category, Budget, CategorizationRule, AppNotification } from '../types';
+import { MaterialCard } from '../components/MaterialCard';
+import { Target, TrendingUp, Calendar, Shield, Trash2, Zap, Info, Moon, Sun, Plus, X, LayoutGrid, Lock, Smartphone, Database, Bell, CheckCircle2, ShieldCheck, Activity, BrainCircuit } from 'lucide-react';
+import { endOfMonth, differenceInCalendarWeeks, format } from 'date-fns';
+import startOfMonth from 'date-fns/startOfMonth';
+import { DEFAULT_CATEGORIES } from '../constants';
+import { AndroidOS } from '../services/androidSystem';
+
+interface ManageProps {
+  categories: Category[];
+  budgets: Budget[];
+  onUpdateBudgets: (budgets: Budget[]) => void;
+  onAddCategory: (cat: Category) => void;
+  onDeleteCategory: (id: string) => void;
+  rules: CategorizationRule[];
+  onDeleteRule: (merchant: string) => void;
+  privacyMode: boolean;
+  onTogglePrivacy: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  smsPermission: boolean;
+  onToggleSmsPermission: () => void;
+  notifications: AppNotification[];
+  onMarkRead: (id: string) => void;
+}
+
+const Manage: React.FC<ManageProps> = ({ 
+  categories, budgets, onUpdateBudgets, onAddCategory, onDeleteCategory, rules, onDeleteRule, privacyMode, theme, onToggleTheme, smsPermission, onToggleSmsPermission, notifications, onMarkRead
+}) => {
+  const [activeTab, setActiveTab] = useState<'budgets' | 'alerts' | 'app' | 'categories'>('budgets');
+  const [showAddCatModal, setShowAddCatModal] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  
+  const defaultIds = useMemo(() => DEFAULT_CATEGORIES.map(c => c.id), []);
+  const weeksInCurrentMonth = useMemo(() => {
+    const now = new Date();
+    return differenceInCalendarWeeks(endOfMonth(now), startOfMonth(now), { weekStartsOn: 1 }) + 1;
+  }, []);
+
+  const handleMonthlyLimitChange = (catId: string, value: string) => {
+    const monthlyVal = value === '' ? undefined : parseFloat(value);
+    const weeklyVal = monthlyVal ? Math.floor(monthlyVal / weeksInCurrentMonth) : undefined;
+    
+    onUpdateBudgets(budgets.map(b => b.categoryId === catId ? { ...b, monthlyLimit: monthlyVal, weeklyLimit: weeklyVal } : b)
+      .concat(budgets.some(b => b.categoryId === catId) ? [] : [{ categoryId: catId, monthlyLimit: monthlyVal, weeklyLimit: weeklyVal }]));
+  };
+
+  return (
+    <div className="p-4 space-y-6">
+      <div className="flex bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl transition-colors overflow-x-auto scrollbar-hide sticky top-0 z-20">
+        {(['budgets', 'alerts', 'categories', 'app'] as const).map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`flex-1 min-w-[80px] py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all relative ${activeTab === tab ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}
+          >
+            {tab}
+            {tab === 'alerts' && notifications.some(n => !n.read) && (
+               <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-red-500 rounded-full"></span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'app' && (
+        <div className="space-y-4">
+          <header className={`p-6 rounded-3xl space-y-2 transition-colors duration-500 ${AndroidOS.isNative() ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'}`}>
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                {AndroidOS.isNative() ? <ShieldCheck size={20} /> : <Smartphone size={20} />}
+                {AndroidOS.isNative() ? "Native Verified" : "System Simulator"}
+              </h2>
+              <div className="px-2 py-1 bg-white/20 rounded-md text-[8px] font-black uppercase tracking-tighter">
+                {AndroidOS.isNative() ? "Production" : "Debug"}
+              </div>
+            </div>
+            <p className="text-white/70 text-xs">
+              {AndroidOS.isNative() 
+                ? "Directly connected to Android ContentResolver. SMS monitoring is active." 
+                : "App is running in a standard web container. Use the SMS Simulator for testing."}
+            </p>
+          </header>
+
+          <MaterialCard className="p-6 space-y-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div className="flex gap-3 items-center">
+                <div className={`w-10 h-10 ${smsPermission ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'} rounded-xl flex items-center justify-center transition-colors`}>
+                  <Shield size={20} />
+                </div>
+                <div>
+                  <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">SMS Permissions</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">{smsPermission ? 'Granted' : 'Restricted'}</p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" checked={smsPermission} onChange={onToggleSmsPermission} className="sr-only peer"/>
+                <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between pt-6 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex gap-3 items-center">
+                <div className="w-10 h-10 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl flex items-center justify-center">
+                  <BrainCircuit size={20} />
+                </div>
+                <div>
+                  <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">Keyword Engine</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">v2.0 Native Dictionary</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-full border border-blue-100 dark:border-blue-800">
+                <span className="text-[9px] font-black text-blue-600 dark:text-blue-400">DETERMINISTIC</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-6 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex gap-3 items-center">
+                <div className="w-10 h-10 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl flex items-center justify-center">
+                  {theme === 'light' ? <Sun size={20} /> : <Moon size={20} />}
+                </div>
+                <div>
+                  <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">Interface Theme</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">{theme}</p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" checked={theme === 'dark'} onChange={onToggleTheme} className="sr-only peer"/>
+                <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+              </label>
+            </div>
+          </MaterialCard>
+
+          <MaterialCard className="p-4 bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-800/50">
+            <div className="flex gap-3">
+              <Database size={16} className="text-blue-500 shrink-0" />
+              <p className="text-[10px] text-blue-700 dark:text-blue-300 font-medium leading-relaxed">
+                <strong>Offline-First:</strong> All parsing logic (regex) and category rules are stored in a local SQLite/Room implementation. No data is ever synced to external servers or cloud providers.
+              </p>
+            </div>
+          </MaterialCard>
+        </div>
+      )}
+
+      {activeTab === 'alerts' && (
+        <div className="space-y-4">
+          <header className="bg-slate-800 dark:bg-slate-900 text-white p-6 rounded-3xl space-y-2">
+            <h2 className="text-xl font-bold flex items-center gap-2">
+              <Bell size={20} className="text-blue-400" /> Notifications
+            </h2>
+            <p className="text-slate-400 text-xs">Deterministic budget alerts triggered by local spending patterns.</p>
+          </header>
+
+          <div className="space-y-3">
+            {notifications.length === 0 ? (
+              <div className="text-center py-24 text-slate-400 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800">
+                <CheckCircle2 size={40} className="mx-auto mb-4 opacity-10" />
+                <p className="text-xs font-black uppercase tracking-widest">No Active Alerts</p>
+              </div>
+            ) : (
+              notifications.map(n => (
+                <MaterialCard key={n.id} onClick={() => onMarkRead(n.id)} className={`p-5 transition-opacity duration-300 ${n.read ? 'opacity-40' : 'opacity-100 border-l-4 border-l-blue-500'}`}>
+                  <div className="flex justify-between items-start mb-1">
+                    <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">{n.title}</h3>
+                    <span className="text-[9px] font-black text-slate-400 uppercase">{format(n.timestamp, 'HH:mm')}</span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{n.message}</p>
+                </MaterialCard>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'budgets' && (
+        <div className="space-y-4">
+          <header className="bg-slate-800 dark:bg-slate-900 text-white p-6 rounded-3xl space-y-2">
+            <h2 className="text-xl font-bold flex items-center gap-2">
+              <Target size={20} className="text-blue-400" /> Spending Limits
+            </h2>
+            <p className="text-slate-400 text-xs">Establish deterministic monthly caps. Weekly thresholds are automatically derived.</p>
+          </header>
+
+          <div className="space-y-3">
+            {categories.map(cat => {
+              const budget = budgets.find(b => b.categoryId === cat.id);
+              return (
+                <MaterialCard key={cat.id} className="p-4 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center text-xl shadow-inner" style={{ backgroundColor: `${cat.color}25` }}>{cat.icon}</div>
+                    <h3 className="font-bold text-slate-800 dark:text-slate-200">{cat.name}</h3>
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-slate-400 text-lg">₹</span>
+                    <input 
+                      type="number" 
+                      value={budget?.monthlyLimit || ''}
+                      onChange={(e) => handleMonthlyLimitChange(cat.id, e.target.value)}
+                      placeholder="Set Monthly Limit"
+                      className="w-full pl-9 pr-4 py-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl font-black text-lg outline-none focus:border-blue-500 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-600"
+                    />
+                  </div>
+                </MaterialCard>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'categories' && (
+        <div className="space-y-4">
+          <header className="bg-indigo-600 text-white p-6 rounded-3xl flex justify-between items-center shadow-lg">
+            <div>
+              <h2 className="text-xl font-bold flex items-center gap-2 mb-1"><LayoutGrid size={20} /> Categories</h2>
+              <p className="text-white/60 text-[10px] font-bold uppercase tracking-widest">Custom Taxonomy</p>
+            </div>
+            <button onClick={() => setShowAddCatModal(true)} className="p-3 bg-white/20 rounded-2xl transition-transform active:scale-90"><Plus size={20} /></button>
+          </header>
+          <div className="grid grid-cols-1 gap-2">
+            {categories.map(cat => (
+              <MaterialCard key={cat.id} className="flex items-center justify-between p-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center text-xl" style={{ backgroundColor: `${cat.color}25` }}>{cat.icon}</div>
+                  <p className="font-bold text-slate-800 dark:text-slate-200">{cat.name}</p>
+                </div>
+                {!defaultIds.includes(cat.id) && <button onClick={() => onDeleteCategory(cat.id)} className="p-2 text-slate-300 hover:text-red-500 transition-colors"><Trash2 size={18} /></button>}
+              </MaterialCard>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showAddCatModal && (
+        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-end justify-center">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-[3rem] p-8 shadow-2xl animate-in slide-in-from-bottom duration-300">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold dark:text-slate-100">Add Category</h2>
+              <button onClick={() => setShowAddCatModal(false)} className="p-2 bg-slate-100 dark:bg-slate-800 rounded-full dark:text-slate-300 transition-colors"><X size={20}/></button>
+            </div>
+            <div className="space-y-4">
+              <label className="block text-[10px] font-black text-slate-400 uppercase ml-1">Category Name</label>
+              <input 
+                type="text" 
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="e.g. Subscriptions"
+                className="w-full p-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl outline-none focus:border-blue-500 transition-all font-bold"
+              />
+              <button 
+                onClick={() => {
+                  if (newCatName.trim()) {
+                    onAddCategory({
+                      id: `cat_${Date.now()}`,
+                      name: newCatName,
+                      icon: '📦',
+                      color: '#6366f1'
+                    });
+                    setNewCatName('');
+                    setShowAddCatModal(false);
+                  }
+                }}
+                className="w-full py-5 bg-blue-600 text-white rounded-3xl font-black text-sm uppercase tracking-widest shadow-xl shadow-blue-500/20"
+              >
+                Save Category
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Manage;
