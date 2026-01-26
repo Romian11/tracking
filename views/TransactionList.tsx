@@ -1,10 +1,10 @@
 
 import React, { useState, useMemo } from 'react';
 import { Transaction, Category } from '../types';
-import { format } from 'date-fns';
-import {startOfWeek} from 'date-fns/startOfWeek';
-import {startOfMonth} from 'date-fns/startOfMonth';
-import { Search, Trash2, Calendar, MoreVertical, X, Info, Tag, CreditCard, Clock, MessageSquare, Filter, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp } from 'lucide-react';
+import { format, endOfMonth } from 'date-fns';
+import { startOfMonth } from 'date-fns/startOfMonth';
+import { subMonths } from 'date-fns/subMonths';
+import { Search, Trash2, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, Filter, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, Check } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
 interface TransactionListProps {
@@ -19,39 +19,50 @@ type SortBy = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc';
 
 const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onDelete, onUpdateCategory, privacyMode }) => {
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [filterType, setFilterType] = useState<'All' | 'Debit' | 'Credit' | 'Uncategorized'>('All');
-  const [timeFrame, setTimeFrame] = useState<'all' | 'week' | 'month'>('all');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [detailTxId, setDetailTxId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortBy>('date-desc');
   const [showSortOptions, setShowSortOptions] = useState(false);
+  const [showSummary, setShowSummary] = useState(true);
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<string | null>(null); // 'uncategorized' or ID
 
-  // --- Date Bounds ---
-  const now = new Date();
-  const weekStartTime = startOfWeek(now, { weekStartsOn: 1 }).getTime();
-  const monthStartTime = startOfMonth(now).getTime();
+  // --- Month Navigation Logic ---
+  const monthOptions = useMemo(() => {
+    const now = new Date();
+    return [
+      { id: 0, date: now, label: 'Current Month' },
+      { id: 1, date: subMonths(now, 1), label: format(subMonths(now, 1), 'MMMM') },
+      { id: 2, date: subMonths(now, 2), label: format(subMonths(now, 2), 'MMMM') }
+    ];
+  }, []);
 
+  const [selectedMonthIdx, setSelectedMonthIdx] = useState(0);
+  const selectedMonthDate = monthOptions[selectedMonthIdx].date;
+  const selectedMonthStart = startOfMonth(selectedMonthDate).getTime();
+  const selectedMonthEnd = endOfMonth(selectedMonthDate).getTime();
+
+  // --- Filtering & Sorting ---
   const filtered = useMemo(() => {
     let result = transactions.filter(t => {
+      // 1. Strict time interval check (Past 2 months + Current)
+      const isInRange = t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd;
+      if (!isInRange) return false;
+
+      // 2. Category Filter
+      if (activeCategoryFilter === 'uncategorized') {
+        if (t.categoryId) return false;
+      } else if (activeCategoryFilter) {
+        if (t.categoryId !== activeCategoryFilter) return false;
+      }
+
+      // 3. Search check
       const matchesSearch = t.merchant.toLowerCase().includes(search.toLowerCase()) ||
           t.amount.toString().includes(search);
 
-      let matchesFilter = true;
-      if (filterType === 'Debit') matchesFilter = t.type === 'Debit';
-      else if (filterType === 'Credit') matchesFilter = t.type === 'Credit';
-      else if (filterType === 'Uncategorized') matchesFilter = !t.categoryId;
-
-      const matchesCat = !activeCategory || t.categoryId === activeCategory;
-
-      let matchesTime = true;
-      if (timeFrame === 'week') matchesTime = t.timestamp >= weekStartTime;
-      else if (timeFrame === 'month') matchesTime = t.timestamp >= monthStartTime;
-
-      return matchesSearch && matchesFilter && matchesCat && matchesTime;
+      return matchesSearch;
     });
 
-    // Apply Sorting
+    // 4. Apply Sorting
     result = [...result].sort((a, b) => {
       switch (sortBy) {
         case 'date-desc': return b.timestamp - a.timestamp;
@@ -63,56 +74,74 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
     });
 
     return result;
-  }, [transactions, search, filterType, activeCategory, timeFrame, weekStartTime, monthStartTime, sortBy]);
+  }, [transactions, search, selectedMonthStart, selectedMonthEnd, sortBy, activeCategoryFilter]);
+
+  // --- Monthly Statistics ---
+  const monthlyStats = useMemo(() => {
+    const monthTxs = transactions.filter(t => t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd);
+
+    const income = monthTxs.filter(t => t.type === 'Credit').reduce((s, t) => s + t.amount, 0);
+    const expense = monthTxs.filter(t => t.type === 'Debit').reduce((s, t) => s + t.amount, 0);
+
+    const categoryBreakdown = categories.map(cat => {
+      const spent = monthTxs
+          .filter(t => t.categoryId === cat.id && t.type === 'Debit')
+          .reduce((s, t) => s + t.amount, 0);
+      return { ...cat, spent };
+    }).filter(c => c.spent > 0).sort((a, b) => b.spent - a.spent);
+
+    const uncategorized = monthTxs.filter(t => !t.categoryId && t.type === 'Debit');
+    const uncategorizedTotal = uncategorized.reduce((s, t) => s + t.amount, 0);
+    const uncategorizedCount = uncategorized.length;
+
+    return { income, expense, categoryBreakdown, uncategorizedTotal, uncategorizedCount };
+  }, [transactions, categories, selectedMonthStart, selectedMonthEnd]);
 
   const detailTx = useMemo(() => transactions.find(t => t.id === detailTxId), [transactions, detailTxId]);
 
-  const periodSummary = useMemo(() => {
-    const baseSet = transactions.filter(t => {
-      let matchesFilter = true;
-      if (filterType === 'Debit') matchesFilter = t.type === 'Debit';
-      else if (filterType === 'Credit') matchesFilter = t.type === 'Credit';
-      else if (filterType === 'Uncategorized') matchesFilter = !t.categoryId;
-      const matchesCat = !activeCategory || t.categoryId === activeCategory;
-      const matchesSearch = t.merchant.toLowerCase().includes(search.toLowerCase());
-      return matchesFilter && matchesCat && matchesSearch;
-    });
-
-    const weekTxs = baseSet.filter(t => t.timestamp >= weekStartTime);
-    const monthTxs = baseSet.filter(t => t.timestamp >= monthStartTime);
-
-    const calc = (txs: Transaction[]) => txs.reduce((sum, t) => sum + t.amount, 0);
-
-    return {
-      week: calc(weekTxs),
-      month: calc(monthTxs)
-    };
-  }, [transactions, filterType, activeCategory, search, weekStartTime, monthStartTime]);
-
-  const activeCatObj = useMemo(() => categories.find(c => c.id === activeCategory), [categories, activeCategory]);
-
   const mask = (val: number | string) => privacyMode ? '•••••' : `₹${val.toLocaleString()}`;
-
-  const toggleTimeFrame = (frame: 'week' | 'month') => {
-    setTimeFrame(prev => prev === frame ? 'all' : frame);
-  };
 
   const getSortLabel = (s: SortBy) => {
     switch (s) {
-      case 'date-desc': return 'Newest First';
-      case 'date-asc': return 'Oldest First';
-      case 'name-asc': return 'Name (A-Z)';
-      case 'name-desc': return 'Name (Z-A)';
+      case 'date-desc': return 'Newest';
+      case 'date-asc': return 'Oldest';
+      case 'name-asc': return 'A-Z';
+      case 'name-desc': return 'Z-A';
     }
   };
 
+  const currentFilterName = useMemo(() => {
+    if (activeCategoryFilter === 'uncategorized') return 'Uncategorized';
+    if (activeCategoryFilter) return categories.find(c => c.id === activeCategoryFilter)?.name || 'Filtered';
+    return null;
+  }, [activeCategoryFilter, categories]);
+
   return (
       <div className="p-4 space-y-4 pb-32">
-        <div className="sticky top-0 bg-slate-50 dark:bg-slate-950 pb-2 z-10 space-y-3 transition-colors">
+        {/* Month Selector & Search Header */}
+        <div className="sticky top-0 bg-slate-50 dark:bg-slate-950 pb-2 z-30 space-y-3 transition-colors">
+          <div className="flex bg-slate-200/50 dark:bg-slate-900/50 p-1 rounded-2xl border border-slate-100 dark:border-slate-800">
+            {monthOptions.map((m, idx) => (
+                <button
+                    key={m.id}
+                    onClick={() => { setSelectedMonthIdx(idx); setActiveCategoryFilter(null); }}
+                    className={`flex-1 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${selectedMonthIdx === idx ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
+                >
+                  {m.label}
+                </button>
+            ))}
+          </div>
+
           <div className="relative flex gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input type="text" placeholder="Search history..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-11 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-2xl shadow-sm outline-none focus:ring-2 focus:ring-blue-100 transition-all" />
+              <input
+                  type="text"
+                  placeholder={`Search ${monthOptions[selectedMonthIdx].label}...`}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full pl-11 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-2xl shadow-sm outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              />
             </div>
             <button
                 onClick={() => setShowSortOptions(!showSortOptions)}
@@ -123,7 +152,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           </div>
 
           {showSortOptions && (
-              <div className="absolute top-16 right-0 w-48 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="absolute top-32 right-0 w-48 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200">
                 {(['date-desc', 'date-asc', 'name-asc', 'name-desc'] as SortBy[]).map(s => (
                     <button
                         key={s}
@@ -135,84 +164,127 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                 ))}
               </div>
           )}
-
-          <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
-            {(['All', 'Debit', 'Credit', 'Uncategorized'] as const).map(f => (
-                <button
-                    key={f}
-                    onClick={() => { setFilterType(f); setActiveCategory(null); setTimeFrame('all'); }}
-                    className={`flex-1 py-2 text-[10px] font-black uppercase tracking-tight rounded-lg transition-all ${filterType === f ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm' : 'text-slate-500'}`}
-                >
-                  {f === 'Debit' ? 'Expenses' : f === 'Credit' ? 'Income' : f}
-                </button>
-            ))}
-          </div>
-
-          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-            <button onClick={() => { setActiveCategory(null); setTimeFrame('all'); }} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all ${!activeCategory ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>All Categories</button>
-            {categories.map(cat => (
-                <button key={cat.id} onClick={() => { setActiveCategory(cat.id); setFilterType('All'); setTimeFrame('all'); }} className={`px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold transition-all flex items-center gap-1.5 ${activeCategory === cat.id ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 text-slate-500 border border-slate-100 dark:border-slate-800'}`}>{cat.icon} {cat.name}</button>
-            ))}
-          </div>
         </div>
 
-        <div className="animate-in fade-in slide-in-from-top-2 duration-500">
-          <MaterialCard
-              className={`border-none shadow-lg transition-colors overflow-hidden relative p-0 ${activeCatObj ? '' : 'bg-slate-900 text-white dark:bg-slate-800'}`}
-              style={activeCatObj ? { backgroundColor: activeCatObj.color, color: 'white' } : {}}
-          >
-            <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
-              {filterType === 'Credit' ? <TrendingUp size={80} /> : <TrendingDown size={80} />}
+        {/* Monthly Summary Section */}
+        <MaterialCard className="p-0 overflow-hidden border-none shadow-lg">
+          <div className="bg-slate-900 dark:bg-slate-800 text-white p-5">
+            <div className="flex justify-between items-center mb-4">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{monthOptions[selectedMonthIdx].label} Summary</p>
+                <h2 className="text-2xl font-black">{mask(monthlyStats.expense)}</h2>
+              </div>
+              <button
+                  onClick={() => setShowSummary(!showSummary)}
+                  className="p-2 bg-white/10 rounded-xl text-slate-300"
+              >
+                {showSummary ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+              </button>
             </div>
 
-            <div className="flex flex-col relative z-10">
-              <div className="flex items-center justify-between p-4 pb-2">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">
-                {activeCatObj ? `${activeCatObj.name} Spend` : `${filterType} Summary`}
-              </span>
-                <div className="flex items-center gap-2">
-                  {timeFrame !== 'all' && <span className="text-[9px] font-black bg-white/20 px-2 py-0.5 rounded-full uppercase">Filtered by {timeFrame}</span>}
-                  {activeCatObj && <span className="text-xl">{activeCatObj.icon}</span>}
+            <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
+              <div>
+                <p className="text-[9px] font-bold text-slate-500 uppercase flex items-center gap-1"><TrendingUp size={10} className="text-emerald-500" /> Income</p>
+                <p className="text-sm font-black text-emerald-400">{mask(monthlyStats.income)}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[9px] font-bold text-slate-500 uppercase flex items-center justify-end gap-1"><TrendingDown size={10} className="text-red-500" /> Spent</p>
+                <p className="text-sm font-black text-red-400">{mask(monthlyStats.expense)}</p>
+              </div>
+            </div>
+          </div>
+
+          {showSummary && (
+              <div className="p-4 bg-white dark:bg-slate-900 animate-in slide-in-from-top duration-300">
+                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Category Breakdown (Click to Filter)</h4>
+                <div className="space-y-1">
+                  {monthlyStats.categoryBreakdown.map(cat => {
+                    const isActive = activeCategoryFilter === cat.id;
+                    return (
+                        <button
+                            key={cat.id}
+                            onClick={() => setActiveCategoryFilter(isActive ? null : cat.id)}
+                            className={`w-full flex items-center justify-between p-2 rounded-xl transition-all ${isActive ? 'bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-100 dark:ring-blue-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg">{cat.icon}</span>
+                            <span className={`text-xs font-bold ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>{cat.name}</span>
+                            {isActive && <Check size={12} className="text-blue-500" />}
+                          </div>
+                          <div className="flex flex-col items-end">
+                            <span className={`text-xs font-black ${isActive ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-slate-100'}`}>{mask(cat.spent)}</span>
+                            <div className="w-24 h-1 bg-slate-100 dark:bg-slate-800 rounded-full mt-1 overflow-hidden">
+                              <div
+                                  className="h-full rounded-full transition-all duration-500"
+                                  style={{
+                                    width: `${(cat.spent / monthlyStats.expense) * 100}%`,
+                                    backgroundColor: cat.color
+                                  }}
+                              />
+                            </div>
+                          </div>
+                        </button>
+                    );
+                  })}
+
+                  {monthlyStats.uncategorizedCount > 0 && (
+                      <button
+                          onClick={() => setActiveCategoryFilter(activeCategoryFilter === 'uncategorized' ? null : 'uncategorized')}
+                          className={`w-full flex items-center justify-between p-2 rounded-xl transition-all mt-2 border-t border-slate-50 dark:border-slate-800 pt-3 ${activeCategoryFilter === 'uncategorized' ? 'bg-amber-50 dark:bg-amber-900/10 ring-1 ring-amber-100 dark:ring-amber-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 bg-amber-100 dark:bg-amber-900/30 text-amber-600 rounded-md flex items-center justify-center">
+                            <AlertCircle size={14} />
+                          </div>
+                          <span className={`text-xs font-bold ${activeCategoryFilter === 'uncategorized' ? 'text-amber-700' : 'text-amber-700 dark:text-amber-500'}`}>Uncategorized ({monthlyStats.uncategorizedCount})</span>
+                        </div>
+                        <span className="text-xs font-black text-amber-600">{mask(monthlyStats.uncategorizedTotal)}</span>
+                      </button>
+                  )}
+
+                  {monthlyStats.categoryBreakdown.length === 0 && monthlyStats.uncategorizedCount === 0 && (
+                      <p className="text-center py-4 text-[10px] font-bold text-slate-400 uppercase">No spend data for this month</p>
+                  )}
                 </div>
               </div>
+          )}
+        </MaterialCard>
 
-              <div className="grid grid-cols-2">
-                <button
-                    onClick={() => toggleTimeFrame('week')}
-                    className={`p-4 flex flex-col text-left transition-all duration-300 ${timeFrame === 'week' ? 'bg-white text-slate-900 shadow-inner' : 'hover:bg-white/5 opacity-60'}`}
-                >
-                  <p className={`text-[9px] font-bold uppercase mb-0.5 ${timeFrame === 'week' ? 'text-blue-600' : 'text-inherit opacity-70'}`}>This Week</p>
-                  <p className="text-xl font-black">{mask(periodSummary.week)}</p>
-                </button>
-
-                <button
-                    onClick={() => toggleTimeFrame('month')}
-                    className={`p-4 flex flex-col text-left transition-all duration-300 border-l border-white/10 ${timeFrame === 'month' ? 'bg-white text-slate-900 shadow-inner' : 'hover:bg-white/5 opacity-60'}`}
-                >
-                  <p className={`text-[9px] font-bold uppercase mb-0.5 ${timeFrame === 'month' ? 'text-blue-600' : 'text-inherit opacity-70'}`}>This Month</p>
-                  <p className="text-xl font-black">{mask(periodSummary.month)}</p>
-                </button>
-              </div>
-            </div>
-          </MaterialCard>
-        </div>
-
-        <div className="flex items-center justify-between px-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-          <div className="flex items-center gap-2">
-            <CalendarDays size={14} className="text-blue-500" />
-            {timeFrame === 'all' ? 'All records' : `Showing ${timeFrame}ly records`}
-            <span className="mx-1">•</span>
-            <span className="text-blue-400">Sorted by {getSortLabel(sortBy)}</span>
-          </div>
-          {timeFrame !== 'all' && <button onClick={() => setTimeFrame('all')} className="text-blue-600 flex items-center gap-1">Clear <X size={12}/></button>}
-        </div>
-
+        {/* Transaction List Header */}
         <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2">
+              <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                {activeCategoryFilter ? `Filtered: ${currentFilterName}` : 'All Transactions'}
+              </h4>
+              {activeCategoryFilter && (
+                  <button
+                      onClick={() => setActiveCategoryFilter(null)}
+                      className="bg-slate-200 dark:bg-slate-800 text-slate-500 p-1 rounded-md hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors"
+                  >
+                    <X size={10} />
+                  </button>
+              )}
+            </div>
+            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">{filtered.length} Records found</span>
+          </div>
+
           {filtered.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-                <Filter size={40} className="opacity-10 mb-2" />
-                <p className="text-sm font-bold">No transactions found</p>
-                {timeFrame !== 'all' && <p className="text-[10px] mt-1 font-black uppercase opacity-60">Try clearing the {timeFrame} filter</p>}
+                <CalendarDays size={40} className="opacity-10 mb-2" />
+                <p className="text-sm font-bold text-center">
+                  {activeCategoryFilter
+                      ? `No ${currentFilterName} records in ${monthOptions[selectedMonthIdx].label}`
+                      : `No data in ${monthOptions[selectedMonthIdx].label}`}
+                </p>
+                {activeCategoryFilter && (
+                    <button
+                        onClick={() => setActiveCategoryFilter(null)}
+                        className="mt-4 text-[10px] font-black text-blue-600 uppercase tracking-widest border border-blue-100 dark:border-blue-900 px-4 py-2 rounded-full"
+                    >
+                      Reset Filter
+                    </button>
+                )}
               </div>
           ) : (
               filtered.map(t => {
@@ -222,7 +294,9 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                     <MaterialCard key={t.id} onClick={() => setDetailTxId(t.id)} className="p-4 group relative overflow-hidden">
                       <div className="flex justify-between items-start mb-2">
                         <div className="flex gap-3">
-                          <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl bg-slate-50 dark:bg-slate-800">{cat?.icon || '?'}</div>
+                          <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl bg-slate-50 dark:bg-slate-800">
+                            {cat?.icon || <AlertCircle className="text-amber-500" size={20} />}
+                          </div>
                           <div className="max-w-[140px]">
                             <h4 className="font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">{t.merchant}</h4>
                             <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-1 font-black uppercase tracking-widest">{format(t.timestamp, 'MMM d • HH:mm')}</p>
@@ -272,6 +346,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
           )}
         </div>
 
+        {/* Detail Modal */}
         {detailTx && (
             <div className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-white dark:bg-slate-900 w-full max-sm rounded-[2.5rem] p-8 shadow-2xl animate-in fade-in zoom-in duration-300 relative">
