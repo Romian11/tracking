@@ -15,44 +15,131 @@ export const UNCATEGORIZED_ID = 'uncategorized';
 
 /**
  * DETERMINISTIC GLOBAL KEYWORD RULES
- * Maps substrings to category IDs. No AI, just strict string matching.
- * Optimized for the Indian financial ecosystem (UPI/SMS).
+ * Strict substring matching only (lowercase).
+ * Optimized for Indian UPI / bank SMS formats.
  */
 export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
+
   cat_food: [
-    'zomato', 'swiggy', 'eatfit', 'faasos', 'behrouz', 'ovenstory', 'zepto', 'blinkit', 'instamart', 'bigbasket',
-    'restaur', 'cafe', 'bake', 'sweets', 'hotel', 'dhaba', 'food', 'eat', 'burger', 'pizza', 'starbucks', 
-    'mcdonald', 'kfc', 'domino', 'subway', 'chai', 'coffee', 'canteen', 'dining', 'pub', 'bar', 'brewery',
-    'haldiram', 'bikanervala', 'recharge', 'biryani', 'kitchen', 'pantry', 'grocery', 'fruit', 'vegetable'
+    // Food delivery & dining
+    'zomato', 'swiggy', 'eatclub', 'box8', 'fasos', 'behrouz',
+    'restaur', 'restaurant', 'restro', 'dhaba', 'hotel', 'cafe',
+    'canteen', 'mess', 'tiffin', 'bistro', 'food', 'eat', 'dine',
+
+    // Fast food & brands
+    'burger', 'pizza', 'domino', 'lapino', 'kfc', 'mcd', 'mcdonald',
+    'subway', 'starbucks', 'ccd', 'barista', 'dunkin',
+    'haldiram', 'bikaner', 'wow momo', 'momo', 'chaat',
+
+    // Sweets & bakery
+    'sweet', 'sweets', 'mithai', 'bakery', 'bake', 'cake', 'pastry',
+
+    // Grocery / quick food
+    'zepto', 'blinkit', 'instamart', 'bigbasket', 'bbnow',
+
+    // College / office
+    'canteen', 'food court', 'cafeteria'
   ],
+
   cat_transport: [
-    'irctc', 'uber', 'ola', 'rapido', 'metro', 'railway', 'petrol', 'fuel', 'shell', 'hpcl', 'bpcl', 'iocl', 
-    'fastag', 'parking', 'indigo', 'airway', 'vistara', 'airindia', 'spicejet', 'akasa', 'makemytrip', 
-    'goibibo', 'easemytrip', 'redbus', 'abhibus', 'toll', 'bridge', 'taxi', 'auto', 'driver', 'garage', 
-    'service center', 'puncture', 'tyre', 'ev charge'
+    // Ride & commute
+    'uber', 'ola', 'rapido', 'auto', 'rickshaw', 'cab', 'taxi',
+    'bus', 'volvo', 'ksrtc', 'tsrtc', 'bm tc', 'mtc',
+
+    // Rail & air
+    'irctc', 'railway', 'train', 'metro', 'dmrc',
+    'indigo', 'air india', 'akasa', 'vistara', 'spicejet', 'airway', 'airport',
+
+    // Fuel & parking
+    'petrol', 'diesel', 'fuel', 'shell', 'hpcl', 'bpcl', 'iocl',
+    'parking', 'park+', 'fastag', 'toll',
+
+    // Vehicle services
+    'service station', 'garage', 'workshop'
   ],
+
   cat_shopping: [
-    'zudio', 'pantaloons', 'amazon', 'flipkart', 'myntra', 'max', 'lifestyle', 'zara', 'hm', 'decathlon', 
-    'shoppers', 'dmart', 'reliance', 'mall', 'ajio', 'tata cliq', 'meesho', 'nykaa', 'purple', 'westside',
-    'unstop', 'lenskart', 'titan', 'fastrack', 'adidas', 'nike', 'puma', 'skechers', 'electronics', 
-    'croma', 'vijay sales', 'reliance digital', 'apple', 'samsung', 'mobile', 'laptop', 'fashion',
-    'cloth', 'wear', 'jewel', 'gift', 'toy', 'book', 'stationery'
+    // Fashion & retail
+    'zudio', 'pantaloons', 'lifestyle', 'shoppers', 'max',
+    'zara', 'hm', 'h&m', 'westside', 'trends', 'reliance trends',
+
+    // E-commerce
+    'amazon', 'flipkart', 'myntra', 'ajio', 'meesho', 'snapdeal',
+
+    // Daily shopping
+    'dmart', 'reliance', 'reliance smart', 'more', 'spencer',
+    'mall', 'store', 'mart', 'supermarket',
+
+    // Electronics
+    'croma', 'reliance digital', 'poorvika', 'sangeetha', 'apple',
+    'samsung', 'oneplus', 'mi store',
+
+    // Local / custom
+    'saree', 'sarees', 'swaraj saree', 'cloth', 'clothing'
   ],
+
   cat_bills: [
-    'airtel', 'jio', 'vodafone', 'vi', 'bescom', 'electricity', 'water', 'gas', 'broadband', 'insurance', 
-    'lic', 'premium', 'tata sky', 'dish tv', 'dth', 'recharge', 'bill', 'utility', 'maintenance', 'rent',
-    'society', 'hathway', 'act fibernet', 'excitel', 'bsnl', 'mseb', 'uppcl', 'cesc', 'adani', 'torrent',
-    'netflix', 'hotstar', 'prime video', 'sony liv', 'spotify', 'youtube premium'
+    // Telecom
+    'airtel', 'jio', 'vodafone', 'idea', 'vi', 'bsnl',
+
+    // Utilities
+    'electricity', 'power', 'bescom', 'hescom', 'gescom', 'tneb',
+    'water', 'bwssb', 'jal board',
+    'gas', 'lpg', 'indane', 'bharat gas', 'hp gas',
+
+    // Internet / TV
+    'broadband', 'fiber', 'wifi', 'act fibernet', 'jio fiber',
+    'tatasky', 'dth', 'dish tv', 'sun direct',
+
+    // Insurance (regular bills)
+    'insurance', 'premium', 'policy'
   ],
+
+  cat_fixed: [
+    // Rent & housing
+    'rent', 'house rent', 'lease', 'advance',
+
+    // Salary / income (fixed)
+    'salary', 'payroll', 'stipend',
+
+    // Loans & EMIs
+    'emi', 'loan', 'home loan', 'car loan', 'education loan',
+    'mortgage',
+
+    // Subscriptions (fixed recurring)
+    'subscription', 'netflix', 'prime', 'amazon prime',
+    'hotstar', 'spotify', 'youtube premium', 'apple music',
+    'google one'
+  ],
+
+  cat_savings: [
+    // Banking & deposits
+    'fd ', 'fixed deposit', 'rd ', 'recurring deposit',
+    'savings', 'deposit',
+
+    // Investments
+    'mutual fund', 'mf ', 'sip ', 'investment', 'equity', 'stocks',
+    'share', 'nps', 'ppf', 'epf',
+
+    // Platforms
+    'groww', 'zerodha', 'kite', 'upstox', 'angel one',
+    'indmoney', 'kuvera', 'coin',
+
+    // Gold / safe assets
+    'digital gold', 'sovereign gold', 'sgb'
+  ],
+
   cat_finance: [
-    'zerodha', 'groww', 'mutual', 'fund', 'dividend', 'interest', 'tax', 'income', 'salary', 'cashback', 
-    'upstox', 'angel', 'etmoney', 'kuvera', 'smallcase', 'sip', 'investment', 'stock', 'share', 'penalty', 
-    'charges', 'gst', 'income tax', 'tds', 'atm', 'withdrawal', 'transfer', 'credit card', 'hdfc', 'icici',
-    'sbi', 'axis', 'kotak', 'idfc', 'standard chartered', 'hsbc', 'loan', 'emi'
-  ],
-  cat_others: [
-    'pharmacy', 'apollo', 'pharmeasy', 'medplus', 'hospital', 'clinic', 'doctor', 'lab', 'diagnostics',
-    'cinema', 'pvr', 'inox', 'bookmyshow', 'ticket', 'salon', 'parlor', 'spa', 'gym', 'fitness', 'cult.fit',
-    'laundry', 'urban company', 'cleaning', 'courier', 'bluedart', 'delhivery', 'post office'
+    // Earnings & adjustments
+    'interest', 'dividend', 'income', 'profit',
+
+    // Taxes & charges
+    'tax', 'gst', 'tds', 'fee', 'charges',
+
+    // Rewards
+    'cashback', 'reward', 'points', 'bonus',
+
+    // Bank related
+    'bank', 'credit card', 'debit card', 'statement'
   ]
 };

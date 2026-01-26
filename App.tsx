@@ -33,8 +33,8 @@ import {
 import { DB } from './services/db';
 import { AndroidOS, BackgroundService } from './services/androidSystem';
 import { format } from 'date-fns';
-import startOfWeek from 'date-fns/startOfWeek';
-import startOfMonth from 'date-fns/startOfMonth';
+import {startOfWeek} from 'date-fns/startOfWeek';
+import {startOfMonth} from 'date-fns/startOfMonth';
 
 // --- Views ---
 import Dashboard from './views/Dashboard';
