@@ -4,6 +4,7 @@ import { Category } from './types';
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat_income', name: 'Income', icon: '💰', color: '#10b981' },
   { id: 'cat_savings', name: 'Savings', icon: '🏦', color: '#0d9488' },
+  { id: 'cat_self', name: 'Self', icon: '👤', color: '#6366f1' },
   { id: 'cat_food', name: 'Food', icon: '🍕', color: '#ef4444' },
   { id: 'cat_transport', name: 'Transport', icon: '🚗', color: '#3b82f6' },
   { id: 'cat_rent', name: 'Rent', icon: '🏠', color: '#8b5cf6' },
@@ -22,8 +23,14 @@ export const UNCATEGORIZED_ID = 'uncategorized';
  * Optimized for Indian bank / UPI / card SMS.
  */
 export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
-
-
+  // ======================
+  // SELF (PERSONAL TRANSFERS / SELF SPEND)
+  // ======================
+  cat_self: [
+    'self transfer', 'to self', 'own account', 
+    'personal', 'my account', 'self a/c'
+  ],
+   
   // ======================
   // FINANCE (ALL INSTRUMENTS & PLATFORMS)
   // ======================
@@ -256,7 +263,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'resort', 'amusement',
     'entertainment'
   ],
-  // ======================
+    // ======================
   // SAVINGS (INTENT ONLY)
   // ======================
   cat_savings: [

@@ -12,7 +12,7 @@ import {
   ResponsiveContainer, 
   Cell
 } from 'recharts';
-import {startOfMonth} from 'date-fns/startOfMonth';
+import startOfMonth from 'date-fns/startOfMonth';
 import { TrendingUp, TrendingDown, ArrowRightLeft } from 'lucide-react';
 
 interface AnalyticsProps {
