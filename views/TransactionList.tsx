@@ -53,6 +53,8 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
       if (activeCategoryFilter === 'uncategorized') {
         if (t.categoryId) return false;
+      } else if (activeCategoryFilter === 'excluded') {
+        if (!t.isExcluded) return false;
       } else if (activeCategoryFilter) {
         if (t.categoryId !== activeCategoryFilter) return false;
       }
@@ -104,7 +106,12 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
     const uncategorizedTotal = uncategorized.reduce((s, t) => s + t.amount, 0);
     const uncategorizedCount = uncategorized.length;
 
-    return { income, expense, categoryBreakdown, uncategorizedTotal, uncategorizedCount };
+    // Calculate excluded transactions for the month
+    const excludedTxs = transactions.filter(t => t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd && t.isExcluded);
+    const excludedTotal = excludedTxs.reduce((s, t) => s + t.amount, 0);
+    const excludedCount = excludedTxs.length;
+
+    return { income, expense, categoryBreakdown, uncategorizedTotal, uncategorizedCount, excludedTotal, excludedCount };
   }, [transactions, categories, selectedMonthStart, selectedMonthEnd, includeSavings]);
 
   const unseenInSelection = useMemo(() => filtered.some(t => t.isSeen === false), [filtered]);
@@ -126,6 +133,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
   const currentFilterName = useMemo(() => {
     if (activeCategoryFilter === 'uncategorized') return 'Uncategorized';
+    if (activeCategoryFilter === 'excluded') return 'Excluded';
     if (activeCategoryFilter) return categories.find(c => c.id === activeCategoryFilter)?.name || 'Filtered';
     return null;
   }, [activeCategoryFilter, categories]);
@@ -260,6 +268,19 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                     <span className="text-xs font-bold text-amber-700 dark:text-amber-500">Uncategorized ({monthlyStats.uncategorizedCount})</span>
                   </div>
                   <span className="text-xs font-black text-amber-600">{mask(monthlyStats.uncategorizedTotal)}</span>
+                </button>
+              )}
+
+              {monthlyStats.excludedCount > 0 && (
+                <button 
+                  onClick={() => setActiveCategoryFilter(activeCategoryFilter === 'excluded' ? null : 'excluded')}
+                  className={`w-full flex items-center justify-between p-2 rounded-xl transition-all mt-2 border-t border-slate-50 dark:border-slate-800 pt-3 ${activeCategoryFilter === 'excluded' ? 'bg-red-50 dark:bg-red-900/10 ring-1 ring-red-100 dark:ring-red-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <EyeOff size={14} className="text-red-500" />
+                    <span className="text-xs font-bold text-red-700 dark:text-red-500">Excluded ({monthlyStats.excludedCount})</span>
+                  </div>
+                  <span className="text-xs font-black text-red-600">{mask(monthlyStats.excludedTotal)}</span>
                 </button>
               )}
             </div>

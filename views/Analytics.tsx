@@ -13,7 +13,9 @@ import {
   Cell
 } from 'recharts';
 import startOfMonth from 'date-fns/startOfMonth';
-import { TrendingUp, TrendingDown, ArrowRightLeft } from 'lucide-react';
+import subDays from 'date-fns/subDays';
+import format from 'date-fns/format';
+import { TrendingUp, TrendingDown, ArrowRightLeft, BarChart3 } from 'lucide-react';
 
 interface AnalyticsProps {
   transactions: Transaction[];
@@ -66,6 +68,42 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
     })).filter(d => d.amount > 0).sort((a, b) => b.amount - a.amount);
   }, [transactions, categories, monthStart, includeSavings]);
 
+  // Last 10 days daily spending data
+  const dailySpendingData = useMemo(() => {
+    const tenDaysAgo = subDays(now, 9);
+    tenDaysAgo.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+
+    const days = [];
+    for (let i = 0; i < 10; i++) {
+      const dayStart = new Date(tenDaysAgo);
+      dayStart.setDate(tenDaysAgo.getDate() + i);
+      dayStart.setHours(0, 0, 0, 0);
+      
+      const dayEnd = new Date(dayStart);
+      dayEnd.setHours(23, 59, 59, 999);
+
+      const daySpending = transactions
+        .filter(t => 
+          t.timestamp >= dayStart.getTime() && 
+          t.timestamp <= dayEnd.getTime() &&
+          t.type === 'Debit' &&
+          !t.isExcluded &&
+          t.categoryId !== 'cat_self' &&
+          (t.categoryId !== 'cat_savings' || includeSavings)
+        )
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      days.push({
+        date: format(dayStart, 'MMM d'),
+        amount: daySpending
+      });
+    }
+
+    return days;
+  }, [transactions, now, includeSavings]);
+
   // Masking with asterisks
   const mask = (val: number | string) => privacyMode ? '₹****' : `₹${val.toLocaleString()}`;
 
@@ -88,6 +126,28 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
                 <p className="text-xl font-black text-red-400">{mask(stats.expense)}</p>
               </div>
            </div>
+        </MaterialCard>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex justify-between items-end px-1">
+          <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] uppercase tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <BarChart3 size={14} /> Daily Spending (Last 10 Days)
+          </h3>
+          <p className="text-[8px] font-bold text-slate-400 uppercase">Excludes Self & Savings</p>
+        </div>
+        <MaterialCard className="h-56">
+          {dailySpendingData.some(d => d.amount > 0) ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dailySpendingData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 'bold', fill: '#94a3b8' }} />
+                <YAxis hide={privacyMode} axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 'bold', fill: '#94a3b8' }} />
+                <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} formatter={(val: any) => [mask(val), 'Spent']} />
+                <Bar dataKey="amount" radius={[4, 4, 0, 0]} fill="#3b82f6" />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <div className="h-full flex items-center justify-center text-slate-300 text-xs italic">No spending in last 10 days</div>}
         </MaterialCard>
       </section>
 
