@@ -3,6 +3,7 @@ import { Transaction, Category } from '../types';
 import { format, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import { subMonths } from 'date-fns/subMonths';
+import { addMonths } from 'date-fns/addMonths';
 import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, EyeOff, Eye, CheckCircle2, Trash2, ArrowRightLeft } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
@@ -31,17 +32,30 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
   const monthOptions = useMemo(() => {
     const now = new Date();
-    return [
+    const options = [
       { id: 0, date: now, label: 'Current Month' },
       { id: 1, date: subMonths(now, 1), label: format(subMonths(now, 1), 'MMMM') },
       { id: 2, date: subMonths(now, 2), label: format(subMonths(now, 2), 'MMMM') }
     ];
+    
+    // Only include future months when we actually reach that date
+    // Don't show April until April 1st
+    const nextMonth = addMonths(now, 1);
+    const isFirstOfNextMonth = now.getDate() === 1 && now.getMonth() === nextMonth.getMonth();
+    
+    if (isFirstOfNextMonth) {
+      options.push({ id: 3, date: nextMonth, label: format(nextMonth, 'MMMM') });
+    }
+    
+    return options;
   }, []);
 
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(0);
   const selectedMonthDate = monthOptions[selectedMonthIdx].date;
   const selectedMonthStart = startOfMonth(selectedMonthDate).getTime();
   const selectedMonthEnd = endOfMonth(selectedMonthDate).getTime();
+  
+  console.log(`[TransactionList] Selected month: ${selectedMonthIdx}, date=${selectedMonthDate.toLocaleDateString()}, start=${selectedMonthStart}, end=${selectedMonthEnd}`);
 
   const todayStart = startOfDay(new Date()).getTime();
   const todayEnd = endOfDay(new Date()).getTime();
@@ -49,6 +63,35 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
   const filtered = useMemo(() => {
     let result = transactions.filter(t => {
+      // Special handling for income filter - include moved transactions even if original timestamp is outside range
+      if (activeCategoryFilter === 'income') {
+        if (t.type !== 'Credit') return false;
+        
+        console.log(`[TransactionList] Income filter checking: ${t.merchant} ₹${t.amount}, movedToNextMonth=${t.movedToNextMonth}, timestamp=${t.timestamp}, selectedMonthStart=${selectedMonthStart}`);
+        
+        if (t.movedToNextMonth) {
+          // Check if this transaction was moved FROM current month TO next month
+          const txDate = new Date(t.timestamp);
+          const txMonth = new Date(txDate.getFullYear(), txDate.getMonth(), 1);
+          const nextMonth = new Date(txMonth.getFullYear(), txMonth.getMonth() + 1, 1);
+          const isMovedFromCurrentMonth = txMonth.getTime() === selectedMonthStart;
+          console.log(`[TransactionList] Moved transaction: txMonth=${txMonth.getTime()}, nextMonth=${nextMonth.getTime()}, isMovedFromCurrentMonth=${isMovedFromCurrentMonth}`);
+          if (isMovedFromCurrentMonth) return false;
+          
+          // Check if this transaction was moved TO current month from previous month
+          const isMovedToCurrentMonth = nextMonth.getTime() === selectedMonthStart;
+          console.log(`[TransactionList] Moved transaction check: txMonth=${txMonth.getTime()}, nextMonth=${nextMonth.getTime()}, selectedMonthStart=${selectedMonthStart}, isMovedToCurrentMonth=${isMovedToCurrentMonth}`);
+          return isMovedToCurrentMonth;
+        } else {
+          // Regular transaction - must be in current month range
+          const isInRange = t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd;
+          if (!isInRange) return false;
+          console.log(`[TransactionList] Regular transaction in current month: ${t.merchant}`);
+          return true;
+        }
+      }
+      
+      // For all other filters, use normal date range filtering
       const isInRange = t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd;
       if (!isInRange) return false;
 
@@ -137,6 +180,36 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
   const unseenInSelection = useMemo(() => filtered.some(t => t.isSeen === false), [filtered]);
 
+  // Calculate income transactions for the selected month
+  const incomeTransactions = useMemo(() => {
+    const monthEnd = new Date(selectedMonthDate.getFullYear(), selectedMonthDate.getMonth() + 1, 0).getTime();
+    
+    // Current month income (excluding moved transactions)
+    const currentMonthIncome = transactions.filter(t => 
+      t.timestamp >= selectedMonthStart && 
+      t.timestamp <= monthEnd &&
+      t.type === 'Credit' && 
+      !t.isExcluded &&
+      !t.movedToNextMonth
+    );
+    
+    // Income moved to this month from previous month
+    const movedIncome = transactions.filter(t => 
+      t.type === 'Credit' && 
+      t.movedToNextMonth && 
+      !t.isExcluded
+    ).filter(t => {
+      const txDate = new Date(t.timestamp);
+      const txMonth = new Date(txDate.getFullYear(), txDate.getMonth(), 1);
+      const nextMonth = new Date(txMonth.getFullYear(), txMonth.getMonth() + 1, 1);
+      return nextMonth.getTime() === selectedMonthStart;
+    });
+    
+    return [...currentMonthIncome, ...movedIncome].sort((a, b) => b.timestamp - a.timestamp);
+  }, [transactions, selectedMonthStart, selectedMonthDate]);
+
+  const incomeCount = incomeTransactions.length;
+
   const detailTx = useMemo(() => transactions.find(t => t.id === detailTxId), [transactions, detailTxId]);
 
   const mask = (val: number | string) => privacyMode ? '₹****' : `₹${val.toLocaleString()}`;
@@ -155,6 +228,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
   const currentFilterName = useMemo(() => {
     if (activeCategoryFilter === 'uncategorized') return 'Uncategorized';
     if (activeCategoryFilter === 'excluded') return 'Excluded';
+    if (activeCategoryFilter === 'income') return 'Income';
     if (activeCategoryFilter) return categories.find(c => c.id === activeCategoryFilter)?.name || 'Filtered';
     return null;
   }, [activeCategoryFilter, categories]);
@@ -302,6 +376,19 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                     <span className="text-xs font-bold text-red-700 dark:text-red-500">Excluded ({monthlyStats.excludedCount})</span>
                   </div>
                   <span className="text-xs font-black text-red-600">{mask(monthlyStats.excludedTotal)}</span>
+                </button>
+              )}
+
+              {monthlyStats.income > 0 && (
+                <button 
+                  onClick={() => setActiveCategoryFilter(activeCategoryFilter === 'income' ? null : 'income')}
+                  className={`w-full flex items-center justify-between p-2 rounded-xl transition-all mt-2 border-t border-slate-50 dark:border-slate-800 pt-3 ${activeCategoryFilter === 'income' ? 'bg-emerald-50 dark:bg-emerald-900/10 ring-1 ring-emerald-100 dark:ring-emerald-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <TrendingUp size={14} className="text-emerald-500" />
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-500">Income ({incomeCount})</span>
+                  </div>
+                  <span className="text-xs font-black text-emerald-600">{mask(monthlyStats.income)}</span>
                 </button>
               )}
             </div>
