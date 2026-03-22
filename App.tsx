@@ -298,6 +298,20 @@ const App: React.FC = () => {
   useEffect(() => { DB.saveAlerts(alertHistory); }, [alertHistory]);
   useEffect(() => { DB.saveIncludeSavings(includeSavings); }, [includeSavings]);
 
+  const handleToggleMoveToNextMonth = (txId: string) => {
+    setTransactions(prev => {
+      const updated = prev.map(t => {
+        if (t.id === txId && t.type === 'Credit') {
+          const newState = !t.movedToNextMonth;
+          console.log(`[App] Toggle move to next month for ${t.merchant} ₹${t.amount}: ${t.movedToNextMonth} → ${newState}`);
+          return { ...t, movedToNextMonth: newState };
+        }
+        return t;
+      });
+      return updated;
+    });
+  };
+
   const handleUpdateCategory = (txId: string, categoryId: string, remember: boolean) => {
     const tx = transactions.find(t => t.id === txId);
     if (!tx) return;
@@ -419,7 +433,7 @@ const App: React.FC = () => {
 
         <main className="flex-1 overflow-y-auto pb-24 scroll-smooth">
           {activeView === 'dashboard' && <Dashboard transactions={transactions} categories={categories} budgets={budgets} onScanInbox={() => handleScanDeviceInbox(30)} isScanning={isScanning} onManualEntry={() => setShowManualModal(true)} uncategorizedCount={transactions.filter(t => !t.categoryId).length} onViewUncategorized={() => setActiveView('uncategorized')} privacyMode={privacyMode} smsPermission={smsPermission} includeSavings={includeSavings} />}
-          {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} onDeleteTransaction={handleDeleteTransaction} includeSavings={includeSavings} onMarkAllSeen={handleMarkAllSeen} />}
+          {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} onDeleteTransaction={handleDeleteTransaction} includeSavings={includeSavings} onMarkAllSeen={handleMarkAllSeen} onToggleMoveToNextMonth={handleToggleMoveToNextMonth} />}
           {activeView === 'uncategorized' && <UncategorizedQueue transactions={transactions.filter(t => !t.categoryId)} categories={categories} onCategorize={handleUpdateCategory} />}
           {activeView === 'manage' && (
               <Manage

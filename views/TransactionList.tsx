@@ -3,7 +3,7 @@ import { Transaction, Category } from '../types';
 import { format, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import { subMonths } from 'date-fns/subMonths';
-import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, EyeOff, Eye, CheckCircle2, Trash2 } from 'lucide-react';
+import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, EyeOff, Eye, CheckCircle2, Trash2, ArrowRightLeft } from 'lucide-react';
 import { MaterialCard } from '../components/MaterialCard';
 
 interface TransactionListProps {
@@ -15,11 +15,12 @@ interface TransactionListProps {
   onDeleteTransaction: (id: string) => void;
   includeSavings?: boolean;
   onMarkAllSeen?: () => void;
+  onToggleMoveToNextMonth: (id: string) => void;
 }
 
 type SortBy = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc' | 'amount-desc' | 'amount-asc';
 
-const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude, onDeleteTransaction, includeSavings = false, onMarkAllSeen }) => {
+const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude, onDeleteTransaction, includeSavings = false, onMarkAllSeen, onToggleMoveToNextMonth }) => {
   const [search, setSearch] = useState('');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [detailTxId, setDetailTxId] = useState<string | null>(null);
@@ -83,7 +84,27 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
   const monthlyStats = useMemo(() => {
     const monthTxs = transactions.filter(t => t.timestamp >= selectedMonthStart && t.timestamp <= selectedMonthEnd && !t.isExcluded);
     
-    const income = monthTxs.filter(t => t.type === 'Credit').reduce((s, t) => s + t.amount, 0);
+    // Exclude moved transactions from current month income
+    const currentMonthTxs = monthTxs.filter(t => !t.movedToNextMonth);
+    const income = currentMonthTxs.filter(t => t.type === 'Credit').reduce((s, t) => s + t.amount, 0);
+    
+    // Add income moved to this month from previous month
+    const movedIncome = transactions
+      .filter(t => 
+        t.type === 'Credit' && 
+        t.movedToNextMonth && 
+        !t.isExcluded
+      )
+      .reduce((sum, t) => {
+        const txDate = new Date(t.timestamp);
+        const txMonth = new Date(txDate.getFullYear(), txDate.getMonth(), 1);
+        const nextMonth = new Date(txMonth.getFullYear(), txMonth.getMonth() + 1, 1);
+        const matches = nextMonth.getTime() === selectedMonthStart;
+        console.log(`[TransactionList] Moved transaction: ${t.merchant} ₹${t.amount} from ${txMonth.toLocaleDateString()} → ${nextMonth.toLocaleDateString()} matches current=${matches}`);
+        return matches ? sum + t.amount : sum;
+      }, 0);
+    
+    const totalIncome = income + movedIncome;
     
     const expense = monthTxs.filter(t => {
       if (t.type !== 'Debit') return false;
@@ -111,7 +132,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
     const excludedTotal = excludedTxs.reduce((s, t) => s + t.amount, 0);
     const excludedCount = excludedTxs.length;
 
-    return { income, expense, categoryBreakdown, uncategorizedTotal, uncategorizedCount, excludedTotal, excludedCount };
+    return { income: totalIncome, expense, categoryBreakdown, uncategorizedTotal, uncategorizedCount, excludedTotal, excludedCount };
   }, [transactions, categories, selectedMonthStart, selectedMonthEnd, includeSavings]);
 
   const unseenInSelection = useMemo(() => filtered.some(t => t.isSeen === false), [filtered]);
@@ -325,6 +346,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">{t.merchant}</h4>
                         {isNew && <span className="text-[8px] font-black bg-blue-600 text-white px-1.5 py-0.5 rounded-full shrink-0">NEW</span>}
+                        {t.movedToNextMonth && <span className="text-[8px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded-full shrink-0">→ Next</span>}
                       </div>
                       <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-1 font-black uppercase tracking-widest">{format(t.timestamp, 'MMM d • HH:mm')}</p>
                     </div>
@@ -409,6 +431,15 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
               <DetailRow icon={<Tag size={16}/>} label="Category" value={categories.find(c => c.id === detailTx.categoryId)?.name || 'Uncategorized'} />
               
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex gap-2">
+                {detailTx.type === 'Credit' && (
+                  <button 
+                    onClick={() => { onToggleMoveToNextMonth(detailTx.id); setDetailTxId(null); }}
+                    className={`flex-1 py-4 rounded-2xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 ${detailTx.movedToNextMonth ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-50 text-slate-500'}`}
+                  >
+                    <ArrowRightLeft size={16} />
+                    {detailTx.movedToNextMonth ? 'Moved to Next' : 'Move to Next'}
+                  </button>
+                )}
                 <button 
                   onClick={() => { onToggleExclude(detailTx.id); setDetailTxId(null); }}
                   className={`flex-1 py-4 rounded-2xl text-xs font-black uppercase transition-all flex items-center justify-center gap-2 ${detailTx.isExcluded ? 'bg-blue-50 text-blue-600' : 'bg-slate-50 text-slate-500'}`}

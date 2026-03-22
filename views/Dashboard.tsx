@@ -42,6 +42,20 @@ const Dashboard: React.FC<DashboardProps> = ({
   const weeklyTxs = useMemo(() => transactions.filter(t => t.timestamp >= weekStart.getTime()), [transactions, weekStart]);
 
   const stats = useMemo(() => {
+    const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime());
+    const currentMonth = monthStart.toLocaleDateString();
+    
+    console.log(`[Dashboard] Calculating for ${currentMonth}`);
+    console.log(`[Dashboard] Total transactions: ${transactions.length}`);
+    console.log(`[Dashboard] Month transactions: ${monthTxs.length}`);
+    
+    const movedTransactions = transactions.filter(t => 
+      t.type === 'Credit' && 
+      t.movedToNextMonth && 
+      !t.isExcluded
+    );
+    console.log(`[Dashboard] Moved transactions found: ${movedTransactions.length}`);
+    
     const calc = (txs: Transaction[], type: 'Debit' | 'Credit') => {
       return txs
           .filter(t => {
@@ -58,11 +72,29 @@ const Dashboard: React.FC<DashboardProps> = ({
           .reduce((s, t) => s + t.amount, 0);
     };
 
+    // Calculate income including transactions moved to this month
+    // Exclude moved transactions from base income calculation
+    const currentMonthTxs = monthlyTxs.filter(t => !t.movedToNextMonth);
+    const baseIncome = calc(currentMonthTxs, 'Credit');
+    const movedIncome = movedTransactions
+      .reduce((sum, t) => {
+        const txDate = new Date(t.timestamp);
+        console.log(`[Dashboard] Transaction ${t.merchant} ₹${t.amount} timestamp=${t.timestamp} date=${txDate.toLocaleDateString()}`);
+        const txMonth = new Date(txDate.getFullYear(), txDate.getMonth(), 1);
+        const nextMonth = new Date(txMonth.getFullYear(), txMonth.getMonth() + 1, 1);
+        const matches = nextMonth.getTime() === monthStart.getTime();
+        console.log(`[Dashboard] Moved transaction: ${t.merchant} ₹${t.amount} from ${txMonth.toLocaleDateString()} → ${nextMonth.toLocaleDateString()} matches current=${matches} (current month: ${monthStart.toLocaleDateString()})`);
+        return matches ? sum + t.amount : sum;
+      }, 0);
+
+    const income = baseIncome + movedIncome;
+    const expense = calc(monthlyTxs, 'Debit');
+    console.log(`[Dashboard] Final calculation - Base income: ₹${baseIncome}, Moved income: ₹${movedIncome}, Total income: ₹${income}, Expenses: ₹${expense}`);
     return {
-      income: calc(monthlyTxs, 'Credit'),
-      expense: calc(monthlyTxs, 'Debit'),
+      income: income,
+      expense: expense,
     };
-  }, [monthlyTxs, includeSavings]);
+  }, [monthlyTxs, includeSavings, transactions, monthStart]);
 
   const displayedBudgets = useMemo(() => {
     const periodTxs = budgetTab === 'weekly' ? weeklyTxs : monthlyTxs;
