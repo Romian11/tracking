@@ -21,7 +21,16 @@ const logOp = (op: string, key: string, data?: any) => {
 export const DB = {
   getTransactions: (): Transaction[] => {
     logOp('READ', STORAGE_KEYS.TRANSACTIONS);
-    return JSON.parse(localStorage.getItem(STORAGE_KEYS.TRANSACTIONS) || '[]');
+    const raw = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS) || '[]';
+    const parsed = JSON.parse(raw);
+    parsed.forEach((tx: any, i: number) => {
+      if (typeof tx.timestamp === 'string') {
+        console.warn(`[DB] Transaction ${i} timestamp is string: ${tx.timestamp}`);
+      } else {
+        console.log(`[DB] Transaction ${i} timestamp: ${tx.timestamp} (${new Date(tx.timestamp).toISOString()})`);
+      }
+    });
+    return parsed;
   },
   
   saveTransactions: (txs: Transaction[]) => {

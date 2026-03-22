@@ -8,6 +8,13 @@ interface NativeSms {
   date: number; // Milliseconds epoch
 }
 
+function normalizeEpochMillis(ts?: number): number | undefined {
+  if (!ts) return undefined;
+  // If native ever sends epoch seconds, normalize it.
+  if (ts > 0 && ts < 100000000000) return ts * 1000;
+  return ts;
+}
+
 class AndroidOSBridge {
   private listeners: SmsListener[] = [];
 
@@ -29,11 +36,13 @@ class AndroidOSBridge {
   }
 
   private handleIncomingSms(body: string, systemTimestamp?: number) {
-    const parsed = parseSms(body);
+    const parsed = parseSms(body, systemTimestamp);
     if (parsed) {
       console.log("[Bridge] Dispatching parsed transaction to", this.listeners.length, "listeners.");
-      // Prioritize the date found inside the SMS content
-      const finalTimestamp = parsed.extractedTimestamp || systemTimestamp || Date.now();
+      // Prefer provider/system timestamp for time-of-day. The parser may already correct the date portion.
+      const normalized = normalizeEpochMillis(systemTimestamp);
+      const finalTimestamp = normalized || Date.now();
+      console.log(`[Bridge] Timestamp used: ${finalTimestamp} (${new Date(finalTimestamp).toISOString()})`);
       this.listeners.forEach(listener => listener(body, parsed, finalTimestamp));
     } else {
       console.debug("[Bridge] SMS received but parser returned null (not a transaction).");
@@ -59,13 +68,15 @@ class AndroidOSBridge {
         return messages
             .map(msg => {
               const body = typeof msg === 'string' ? msg : msg.body;
-              const systemDate = typeof msg === 'string' ? Date.now() : msg.date;
+              const rawDate = typeof msg === 'string' ? Date.now() : msg.date;
+              const systemDate = normalizeEpochMillis(rawDate) || Date.now();
+              console.log(`[Bridge] Provider date: ${rawDate} -> normalized: ${systemDate} -> ${new Date(systemDate).toISOString()}`);
 
-              const parsed = parseSms(body);
+              const parsed = parseSms(body, systemDate);
               if (!parsed) return null;
 
-              // CRITICAL: Prioritize historical date extracted from text over current system delivery date
-              const finalTimestamp = parsed.extractedTimestamp || systemDate;
+              // Prefer provider/system timestamp for time-of-day. The parser may already correct the date portion.
+              const finalTimestamp = systemDate;
 
               // Skip messages strictly before the requested startTime (based on final determined date)
               if (startTime && finalTimestamp < startTime) return null;

@@ -1,4 +1,3 @@
-
 import { TransactionSource, TransactionType } from '../types';
 import { GLOBAL_KEYWORD_RULES } from '../constants';
 import { parse, isValid, isAfter } from 'date-fns';
@@ -10,7 +9,6 @@ interface ParsedTransaction {
   type: TransactionType;
   signature: string;
   suggestedCategoryId?: string;
-  extractedTimestamp?: number;
 }
 
 /**
@@ -36,7 +34,14 @@ function titleCaseMonth(dateStr: string): string {
   });
 }
 
-function extractDate(body: string): number | undefined {
+ function normalizeEpochMillis(ts?: number): number | undefined {
+   if (!ts) return undefined;
+   // If native ever sends epoch seconds, normalize it.
+   if (ts > 0 && ts < 100000000000) return ts * 1000;
+   return ts;
+ }
+
+function extractDate(body: string, systemTime?: number): number | undefined {
   const anchorMatch = body.match(/(?:on|dated|date[:\s])\s*([\d\-\/A-Za-z\s:]{6,20})/i);
   const searchBody = anchorMatch ? anchorMatch[0] : body;
 
@@ -49,6 +54,8 @@ function extractDate(body: string): number | undefined {
     { regex: /(\d{1,2})\/(\d{1,2})\/(\d{4})/, format: 'dd/MM/yyyy' },
     { regex: /(\d{1,2})-(\d{1,2})-(\d{4})/, format: 'dd-MM-yyyy' }
   ];
+
+  const normalizedSystemTime = normalizeEpochMillis(systemTime);
 
   for (const p of patterns) {
     const match = searchBody.match(p.regex);
@@ -63,7 +70,17 @@ function extractDate(body: string): number | undefined {
         }
 
         const parsed = parse(dateStr, activeFormat, new Date());
-        if (isValid(parsed)) return parsed.getTime();
+        if (isValid(parsed)) {
+          // Preserve the time from system timestamp if available
+          if (normalizedSystemTime) {
+            const systemDate = new Date(normalizedSystemTime);
+            const finalDate = new Date(normalizedSystemTime);
+            // Only override the *date* components, keep the time from the system/provider.
+            finalDate.setFullYear(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+            return finalDate.getTime();
+          }
+          return parsed.getTime();
+        }
       } catch (e) {
         continue;
       }
@@ -72,22 +89,17 @@ function extractDate(body: string): number | undefined {
 
   if (searchBody !== body) {
     const nextBody = body.replace(searchBody, '');
-    if (nextBody.length > 5) return extractDate(nextBody);
+    if (nextBody.length > 5) return extractDate(nextBody, systemTime);
   }
 
   return undefined;
 }
 
 function findCategoryByKeywords(merchant: string, body: string, type: TransactionType): string | undefined {
-  const m = merchant.toLowerCase();
+  // Remove merchant-based auto-categorization: do not use merchant for category assignment
   const b = body.toLowerCase();
-  
-  for (const [categoryId, keywords] of Object.entries(GLOBAL_KEYWORD_RULES)) {
-    if (categoryId === 'cat_income' && type === 'Debit') continue;
-    const match = keywords.find(keyword => m.includes(keyword.toLowerCase()));
-    if (match) return categoryId;
-  }
 
+  // Only use intent-based keywords in the message body for category suggestion
   const intentCategories = ['cat_self', 'cat_family', 'cat_savings', 'cat_food', 'cat_transport', 'cat_shopping', 'cat_bills', 'cat_rent', 'cat_entertainment'];
   for (const catId of intentCategories) {
     const keywords = GLOBAL_KEYWORD_RULES[catId];
@@ -95,12 +107,11 @@ function findCategoryByKeywords(merchant: string, body: string, type: Transactio
       return catId;
     }
   }
-  
   if (type === 'Credit') return 'cat_income';
   return undefined;
 }
 
-export function parseSms(body: string): ParsedTransaction | null {
+export function parseSms(body: string, systemTimestamp?: number): ParsedTransaction | null {
   const cleanBody = body.replace(/^\[.*?\]\s*.*?\s*:\s*/, '').trim();
   const lowercaseBody = cleanBody.toLowerCase();
 
@@ -159,9 +170,9 @@ export function parseSms(body: string): ParsedTransaction | null {
   const amount = parseFloat(amountStr);
   if (isNaN(amount) || amount <= 0) return null;
 
-  // Final check for future dates. If a date is extracted and it is > 24 hours in future, ignore as it's an alert.
-  const extractedTimestamp = extractDate(cleanBody);
-  if (extractedTimestamp && isAfter(extractedTimestamp, new Date(Date.now() + 86400000))) {
+  // Final check for future dates based on provider/system timestamp.
+  // This avoids time/date drift from parsing the SMS body (which can default to 00:00).
+  if (systemTimestamp && isAfter(new Date(systemTimestamp), new Date(Date.now() + 86400000))) {
     return null;
   }
 
@@ -195,7 +206,6 @@ export function parseSms(body: string): ParsedTransaction | null {
     source, 
     type, 
     signature: generateSignature(cleanBody, amount, merchant),
-    suggestedCategoryId: findCategoryByKeywords(merchant, cleanBody, type),
-    extractedTimestamp
+    suggestedCategoryId: findCategoryByKeywords(merchant, cleanBody, type)
   };
 }
