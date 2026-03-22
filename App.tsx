@@ -41,6 +41,17 @@ import Analytics from './views/Analytics';
 
 type ActiveView = 'dashboard' | 'transactions' | 'uncategorized' | 'manage' | 'analytics';
 type ManageTab = 'budgets' | 'alerts' | 'app' | 'categories';
+const requestSmsPermission = () => {
+  const w = window as any;
+
+  if (w.AndroidInterface && w.AndroidInterface.requestSmsPermission) {
+    console.log('[UI] Requesting SMS permission from Android');
+    w.AndroidInterface.requestSmsPermission();
+  } else {
+    console.warn('[UI] AndroidInterface.requestSmsPermission not available');
+  }
+};
+
 
 const App: React.FC = () => {
   // --- Persistent State ---
@@ -528,9 +539,9 @@ const App: React.FC = () => {
                 <div className="flex flex-col w-full gap-3">
                   <button
                       onClick={() => {
-                        setSmsPermission(true);
+                        requestSmsPermission();      // 🔴 THIS triggers Android popup
+                        setSmsPermission(true);      // your app-level flag
                         setShowPermissionDialog(false);
-                        ensureNotificationPermission();
                       }}
                       className="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-500/20 active:scale-95 transition-all"
                   >

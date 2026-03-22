@@ -28,19 +28,9 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
   // SELF (PERSONAL TRANSFERS / SELF SPEND)
   // ======================
   cat_self: [
-    'self transfer', 'to self', 'own account', 
+    'self transfer', 'to self', 'own account',
     'personal', 'my account', 'self a/c'
   ],
-
-  // ======================
-  // FAMILY (DEPENDENTS / FAMILY SPEND)
-  // ======================
-  cat_family: [
-    'family', 'wife', 'husband', 'son', 'daughter', 
-    'mom', 'dad', 'mother', 'father', 'parents', 
-    'papa', 'mummy', 'wedding', 'marriage', 'anniversary'
-  ],
-   
   // ======================
   // FINANCE (ALL INSTRUMENTS & PLATFORMS)
   // ======================
@@ -147,7 +137,14 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     // Grocery / quick commerce (food-heavy)
     'zepto', 'blinkit', 'bigbasket'
   ],
-
+  // ======================
+  // FAMILY (DEPENDENTS / FAMILY SPEND)
+  // ======================
+  cat_family: [
+    'family', 'wife', 'husband', 'son', 'daughter',
+    'mom', 'dad', 'mother', 'father', 'parents',
+    'papa', 'mummy', 'wedding', 'marriage', 'anniversary'
+  ],
   // ======================
   // TRANSPORT
   // ======================
@@ -273,7 +270,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     'resort', 'amusement',
     'entertainment'
   ],
-    // ======================
+  // ======================
   // SAVINGS (INTENT ONLY)
   // ======================
   cat_savings: [
