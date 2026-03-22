@@ -1,7 +1,6 @@
-
 import React, { useState, useMemo } from 'react';
 import { Transaction, Category } from '../types';
-import { format, endOfMonth } from 'date-fns';
+import { format, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import { subMonths } from 'date-fns/subMonths';
 import { Search, MoreVertical, X, Tag, CreditCard, Clock, MessageSquare, TrendingDown, TrendingUp, CalendarDays, ArrowDownUp, ChevronDown, ChevronUp, AlertCircle, EyeOff, Eye, CheckCircle2, Trash2 } from 'lucide-react';
@@ -42,6 +41,10 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
   const selectedMonthDate = monthOptions[selectedMonthIdx].date;
   const selectedMonthStart = startOfMonth(selectedMonthDate).getTime();
   const selectedMonthEnd = endOfMonth(selectedMonthDate).getTime();
+
+  const todayStart = startOfDay(new Date()).getTime();
+  const todayEnd = endOfDay(new Date()).getTime();
+  const todaySpent = transactions.filter(t => t.type === 'Debit' && t.timestamp >= todayStart && t.timestamp <= todayEnd && !t.isExcluded).reduce((sum, t) => sum + t.amount, 0);
 
   const filtered = useMemo(() => {
     let result = transactions.filter(t => {
@@ -129,6 +132,12 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
 
   return (
     <div className="p-4 space-y-4 pb-32">
+      {/* Show today's spending at the top */}
+      <div className="mb-2 p-4 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-between">
+        <span className="text-xs font-black uppercase text-blue-700 dark:text-blue-300">Spent Today</span>
+        <span className="text-lg font-black text-blue-900 dark:text-blue-100">₹{todaySpent.toLocaleString()}</span>
+      </div>
+
       <div className="sticky top-0 bg-slate-50 dark:bg-slate-950 pb-2 z-30 space-y-3 transition-colors">
         <div className="flex bg-slate-200/50 dark:bg-slate-900/50 p-1 rounded-2xl border border-slate-100 dark:border-slate-800">
           {monthOptions.map((m, idx) => (

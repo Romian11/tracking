@@ -3,9 +3,18 @@ import React, { useMemo, useState } from 'react';
 import { Transaction, Category, Budget } from '../types';
 import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
-import {startOfWeek} from 'date-fns/startOfWeek';
 import {startOfMonth} from 'date-fns/startOfMonth';
 import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, Tag, AlertTriangle, CheckCircle2 } from 'lucide-react';
+
+// Custom function to get week start from 1st of month
+function getWeekStartFromDate(date: Date): Date {
+  const monthStart = startOfMonth(date);
+  const dayOfMonth = date.getDate();
+  const weekNumber = Math.ceil(dayOfMonth / 7);
+  const weekStart = new Date(monthStart);
+  weekStart.setDate(monthStart.getDate() + (weekNumber - 1) * 7);
+  return weekStart;
+}
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -27,7 +36,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [budgetTab, setBudgetTab] = useState<'weekly' | 'monthly'>('weekly');
 
   const monthStart = startOfMonth(new Date());
-  const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+  const weekStart = getWeekStartFromDate(new Date());
 
   const monthlyTxs = useMemo(() => transactions.filter(t => t.timestamp >= monthStart.getTime()), [transactions, monthStart]);
   const weeklyTxs = useMemo(() => transactions.filter(t => t.timestamp >= weekStart.getTime()), [transactions, weekStart]);

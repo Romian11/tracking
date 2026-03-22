@@ -4,6 +4,16 @@ import {subDays} from 'date-fns/subDays';
 import {startOfMonth} from 'date-fns/startOfMonth';
 import {startOfWeek} from 'date-fns/startOfWeek';
 import React, { useState, useEffect, useCallback, useLayoutEffect } from 'react';
+
+// Custom function to get week start from 1st of month
+function getWeekStartFromDate(date: Date): Date {
+  const monthStart = startOfMonth(date);
+  const dayOfMonth = date.getDate();
+  const weekNumber = Math.ceil(dayOfMonth / 7);
+  const weekStart = new Date(monthStart);
+  weekStart.setDate(monthStart.getDate() + (weekNumber - 1) * 7);
+  return weekStart;
+}
 import {
   LayoutDashboard,
   ListOrdered,
@@ -107,7 +117,7 @@ const App: React.FC = () => {
     const catName = cat?.name || 'Category';
 
     const now = new Date();
-    const weekStart = startOfWeek(now, { weekStartsOn: 1 }).getTime();
+    const weekStart = getWeekStartFromDate(now).getTime();
     const monthStart = startOfMonth(now).getTime();
     const weekId = format(now, "yyyy-'W'ww");
     const monthId = format(now, 'yyyy-MM');
@@ -180,7 +190,7 @@ const App: React.FC = () => {
           id: crypto.randomUUID(),
           amount: parsed.amount,
           merchant: parsed.merchant,
-          timestamp: systemTimestamp || parsed.extractedTimestamp || Date.now(),
+          timestamp: systemTimestamp || Date.now(),
           source: parsed.source,
           type: parsed.type,
           rawSms: body,
@@ -189,6 +199,7 @@ const App: React.FC = () => {
           isSeen: false
         };
         (newTx as any).signature = parsed.signature;
+        console.log(`[App] Created realtime transaction: timestamp=${newTx.timestamp} (${new Date(newTx.timestamp).toISOString()}) merchant=${parsed.merchant}`);
 
         checkBudgetAlerts(newTx, prev);
 
@@ -252,6 +263,7 @@ const App: React.FC = () => {
               isSeen: false
             };
             (tx as any).signature = parsed.signature;
+            console.log(`[App] Synced transaction: timestamp=${tx.timestamp} (${new Date(tx.timestamp).toISOString()}) merchant=${parsed.merchant}`);
             newBatch.push(tx);
           }
         });

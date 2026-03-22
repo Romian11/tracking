@@ -53,7 +53,7 @@ export const GLOBAL_KEYWORD_RULES: Record<string, string[]> = {
     // Investment platforms
     'groww', 'zerodha', 'upstox',
     'angel one', 'kuvera',
-    'indmoney', 'coin',
+    'indmoney', 'coin',"IccI Groww Autopay",
 
     // Taxes
     'income tax', 'gst',
