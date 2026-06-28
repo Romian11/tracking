@@ -1,8 +1,8 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.fintech.android',
-  appName: 'fintech-android',
+  appId: 'com.fintrack.app',
+  appName: 'FinTrack',
   webDir: 'dist',
   server: {
     androidScheme: 'https'
