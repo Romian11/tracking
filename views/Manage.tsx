@@ -39,6 +39,20 @@ const Manage: React.FC<ManageProps> = ({
                                        }) => {
   const [showAddCatModal, setShowAddCatModal] = useState(false);
   const [newCatName, setNewCatName] = useState('');
+  const [selectedIcon, setSelectedIcon] = useState('📦');
+
+  const ICON_OPTIONS = [
+    '📦', '🛍️', '🏠', '🚗', '✈️', '🍕', '☕', '🎬', '🎮', '📱',
+    '💻', '🎧', '📚', '✏️', '🎨', '🏋️', '🏥', '💊', '🦷', '👔',
+    '👗', '👟', '💄', '💎', '🎁', '🎈', '🎂', '🍔', '🍣', '🍷',
+    '⚽', '🏀', '🎾', '🎱', '🏆', '🎯', '🎲', '🎸', '🎹', '🎺',
+    '📷', '🎥', '📺', '📻', '⏰', '🔋', '💡', '🔑', '🔒', '🔓',
+    '💰', '💳', '🏧', '📊', '📈', '📉', '🗂️', '📁', '📋', '📌',
+    '✉️', '📧', '📞', '📱', '🌐', '🔍', '🔖', '🏷️', '🔔', '🔕',
+    '🌟', '⭐', '🌙', '☀️', '🌈', '🔥', '💧', '🌊', '🍀', '🌸',
+    '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🦁',
+    '👤', '👥', '👨‍👩‍👧‍👦', '👶', '🧒', '👦', '👧', '🧑', '👱', '👨'
+  ];
 
   const defaultIds = useMemo(() => DEFAULT_CATEGORIES.map(c => c.id), []);
   const weeksInCurrentMonth = useMemo(() => {
@@ -267,7 +281,7 @@ const Manage: React.FC<ManageProps> = ({
 
         {showAddCatModal && (
             <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-end justify-center">
-              <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-[3rem] p-8 shadow-2xl animate-in slide-in-from-bottom duration-300">
+              <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-[3rem] p-8 shadow-2xl animate-in slide-in-from-bottom duration-300 max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-bold dark:text-slate-100">Add Category</h2>
                   <button onClick={() => setShowAddCatModal(false)} className="p-2 bg-slate-100 dark:bg-slate-800 rounded-full"><X size={20}/></button>
@@ -281,16 +295,31 @@ const Manage: React.FC<ManageProps> = ({
                       placeholder="e.g. Subscriptions"
                       className="w-full p-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl outline-none focus:border-blue-500 font-bold"
                   />
+                  
+                  <label className="block text-[10px] font-black text-slate-400 uppercase">Select Icon</label>
+                  <div className="grid grid-cols-5 gap-2 max-h-48 overflow-y-auto p-2 bg-slate-50 dark:bg-slate-800 rounded-2xl border-2 border-slate-100 dark:border-slate-700">
+                    {ICON_OPTIONS.map((icon) => (
+                      <button
+                        key={icon}
+                        onClick={() => setSelectedIcon(icon)}
+                        className={`p-3 rounded-xl text-2xl transition-all ${selectedIcon === icon ? 'bg-blue-100 dark:bg-blue-900/30 ring-2 ring-blue-500' : 'hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                      >
+                        {icon}
+                      </button>
+                    ))}
+                  </div>
+                  
                   <button
                       onClick={() => {
                         if (newCatName.trim()) {
                           onAddCategory({
                             id: `cat_${Date.now()}`,
                             name: newCatName,
-                            icon: '📦',
+                            icon: selectedIcon,
                             color: '#6366f1'
                           });
                           setNewCatName('');
+                          setSelectedIcon('📦');
                           setShowAddCatModal(false);
                         }
                       }}
