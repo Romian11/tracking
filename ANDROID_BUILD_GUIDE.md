@@ -1,11 +1,11 @@
 # Android APK Build Guide for FinTrack
+$env:KEYSTORE_PASSWORD = "12345678"; $env:KEY_ALIAS = "fintrack"; $env:KEY_PASSWORD = "12345678"; cd android; .\gradlew.bat assembleRelease
 
 This guide explains how to build and deploy your React app as an Android APK using Capacitor.
 
 ## Prerequisites
 
 Before building the APK, ensure you have the following installed:
-
 1. **Java Development Kit (JDK) 17+**
    - Download from: https://www.oracle.com/java/technologies/downloads/
    - Set `JAVA_HOME` environment variable to the JDK installation path

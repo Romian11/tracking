@@ -460,6 +460,7 @@ const App: React.FC = () => {
                   onToggleIncludeSavings={() => setIncludeSavings(!includeSavings)}
                   activeTab={manageTab}
                   onTabChange={setManageTab}
+                  transactions={transactions}
               />
           )}
           {activeView === 'analytics' && <Analytics transactions={transactions} categories={categories} privacyMode={privacyMode} includeSavings={includeSavings} />}

@@ -1,12 +1,14 @@
 
 import React, { useState, useMemo } from 'react';
-import { Category, Budget, CategorizationRule, AppNotification } from '../types';
+import { Category, Budget, CategorizationRule, AppNotification, Transaction } from '../types';
 import { MaterialCard } from '../components/MaterialCard';
-import { Target, Shield, Trash2, Moon, Sun, Plus, X, LayoutGrid, Smartphone, Database, Bell, CheckCircle2, ShieldCheck, History, PiggyBank, EyeOff, Eye } from 'lucide-react';
+import { Target, Shield, Trash2, Moon, Sun, Plus, X, LayoutGrid, Smartphone, Database, Bell, CheckCircle2, ShieldCheck, History, PiggyBank, EyeOff, Eye, Download } from 'lucide-react';
 import { format, endOfMonth, differenceInCalendarWeeks } from 'date-fns';
 import {startOfMonth} from 'date-fns/startOfMonth';
 import { DEFAULT_CATEGORIES } from '../constants';
 import { AndroidOS } from '../services/androidSystem';
+import * as XLSX from 'xlsx';
+import { Filesystem, Directory } from '@capacitor/filesystem';
 
 type ManageTab = 'budgets' | 'alerts' | 'app' | 'categories';
 
@@ -31,10 +33,11 @@ interface ManageProps {
   onToggleIncludeSavings: () => void;
   activeTab?: ManageTab;
   onTabChange?: (tab: ManageTab) => void;
+  transactions: Transaction[];
 }
 
 const Manage: React.FC<ManageProps> = ({
-                                         categories, budgets, onUpdateBudgets, onAddCategory, onDeleteCategory, privacyMode, onTogglePrivacy, theme, onToggleTheme, smsPermission, onToggleSmsPermission, notifications, onMarkRead, onDeepScan, includeSavings, onToggleIncludeSavings,
+                                         categories, budgets, onUpdateBudgets, onAddCategory, onDeleteCategory, privacyMode, onTogglePrivacy, theme, onToggleTheme, smsPermission, onToggleSmsPermission, notifications, onMarkRead, onDeepScan, includeSavings, onToggleIncludeSavings, transactions,
                                          activeTab = 'budgets', onTabChange
                                        }) => {
   const [showAddCatModal, setShowAddCatModal] = useState(false);
@@ -42,16 +45,43 @@ const Manage: React.FC<ManageProps> = ({
   const [selectedIcon, setSelectedIcon] = useState('📦');
 
   const ICON_OPTIONS = [
-    '📦', '🛍️', '🏠', '🚗', '✈️', '🍕', '☕', '🎬', '🎮', '📱',
-    '💻', '🎧', '📚', '✏️', '🎨', '🏋️', '🏥', '💊', '🦷', '👔',
-    '👗', '👟', '💄', '💎', '🎁', '🎈', '🎂', '🍔', '🍣', '🍷',
-    '⚽', '🏀', '🎾', '🎱', '🏆', '🎯', '🎲', '🎸', '🎹', '🎺',
-    '📷', '🎥', '📺', '📻', '⏰', '🔋', '💡', '🔑', '🔒', '🔓',
-    '💰', '💳', '🏧', '📊', '📈', '📉', '🗂️', '📁', '📋', '📌',
-    '✉️', '📧', '📞', '📱', '🌐', '🔍', '🔖', '🏷️', '🔔', '🔕',
-    '🌟', '⭐', '🌙', '☀️', '🌈', '🔥', '💧', '🌊', '🍀', '🌸',
-    '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🦁',
-    '👤', '👥', '👨‍👩‍👧‍👦', '👶', '🧒', '👦', '👧', '🧑', '👱', '👨'
+    // Money & Finance
+    '💰', '💵', '💸', '💳', '🏦', '📈', '📉', '🪙', '💹', '🧾',
+
+    // Shopping
+    '🛍️', '🛒', '📦', '🏷️', '🎁',
+
+    // Food & Drinks
+    '🍽️', '🍕', '🍔', '🌮', '🍜',
+    '🍣', '🥗', '🍰', '☕', '🍺',
+
+    // Home & Bills
+    '🏠', '🏢', '⚡', '💧', '🔥',
+    '📶', '📱', '🛋️', '🛏️', '🪑',
+
+    // Transport & Travel
+    '🚗', '🛵', '🚕', '🚌', '🚆',
+    '🚇', '✈️', '⛽', '🚲', '🅿️',
+
+    // Health & Fitness
+    '🏥', '💊', '🩺', '🦷', '🏋️',
+    '🧘', '🏃', '⚽', '🏀', '🎾',
+
+    // Entertainment
+    '🎬', '🎮', '🎵', '🎤', '🎭',
+    '🎟️', '🎳', '🎯', '🎨', '📷',
+
+    // Education & Work
+    '📚', '🎓', '✏️', '📝', '💼',
+    '💻', '⌨️', '🖥️', '📊', '📅',
+
+    // Family & Lifestyle
+    '👤', '👨‍👩‍👧‍👦', '👶', '❤️', '💄',
+    '👗', '👕', '👟', '💍', '💇',
+
+    // Nature & Misc
+    '🌱', '🌸', '🌍', '🌞', '🌙',
+    '⭐', '🔥', '💧', '🎉', '📌'
   ];
 
   const defaultIds = useMemo(() => DEFAULT_CATEGORIES.map(c => c.id), []);
@@ -66,6 +96,114 @@ const Manage: React.FC<ManageProps> = ({
 
     onUpdateBudgets(budgets.map(b => b.categoryId === catId ? { ...b, monthlyLimit: monthlyVal, weeklyLimit: weeklyVal } : b)
         .concat(budgets.some(b => b.categoryId === catId) ? [] : [{ categoryId: catId, monthlyLimit: monthlyVal, weeklyLimit: weeklyVal }]));
+  };
+
+  const handleExportToExcel = async () => {
+    try {
+      const monthStart = startOfMonth(new Date());
+      const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime());
+
+      const exportData: any[] = [];
+
+      categories.forEach(cat => {
+        const budget = budgets.find(b => b.categoryId === cat.id);
+        const catTxs = monthTxs.filter(t => t.categoryId === cat.id && t.type === 'Debit');
+        
+        const includedTxs = catTxs.filter(t => !t.isExcluded);
+        const excludedTxs = catTxs.filter(t => t.isExcluded);
+        
+        const totalIncluded = includedTxs.reduce((sum, t) => sum + t.amount, 0);
+        const totalExcluded = excludedTxs.reduce((sum, t) => sum + t.amount, 0);
+        const totalSpent = totalIncluded + totalExcluded;
+
+        exportData.push({
+          'Category': cat.name,
+          'Category Icon': cat.icon,
+          'Monthly Budget': budget?.monthlyLimit || 0,
+          'Total Spent': totalSpent,
+          'Included Amount': totalIncluded,
+          'Excluded Amount': totalExcluded,
+          'Budget Utilization (%)': budget?.monthlyLimit ? ((totalIncluded / budget.monthlyLimit) * 100).toFixed(2) : 'N/A',
+          'Transaction Count': catTxs.length,
+          'Included Transactions': includedTxs.length,
+          'Excluded Transactions': excludedTxs.length
+        });
+
+        catTxs.forEach(tx => {
+          exportData.push({
+            'Category': cat.name,
+            'Merchant': tx.merchant,
+            'Amount': tx.amount,
+            'Date': format(new Date(tx.timestamp), 'yyyy-MM-dd HH:mm'),
+            'Type': tx.type,
+            'Source': tx.source,
+            'Excluded': tx.isExcluded ? 'Yes' : 'No',
+            'Is Transaction': 'Yes'
+          });
+        });
+      });
+
+      const uncategorizedTxs = monthTxs.filter(t => !t.categoryId && t.type === 'Debit');
+      const uncategorizedIncluded = uncategorizedTxs.filter(t => !t.isExcluded);
+      const uncategorizedExcluded = uncategorizedTxs.filter(t => t.isExcluded);
+      
+      exportData.push({
+        'Category': 'Uncategorized',
+        'Category Icon': '❓',
+        'Monthly Budget': 0,
+        'Total Spent': uncategorizedTxs.reduce((sum, t) => sum + t.amount, 0),
+        'Included Amount': uncategorizedIncluded.reduce((sum, t) => sum + t.amount, 0),
+        'Excluded Amount': uncategorizedExcluded.reduce((sum, t) => sum + t.amount, 0),
+        'Budget Utilization (%)': 'N/A',
+        'Transaction Count': uncategorizedTxs.length,
+        'Included Transactions': uncategorizedIncluded.length,
+        'Excluded Transactions': uncategorizedExcluded.length
+      });
+
+      uncategorizedTxs.forEach(tx => {
+        exportData.push({
+          'Category': 'Uncategorized',
+          'Merchant': tx.merchant,
+          'Amount': tx.amount,
+          'Date': format(new Date(tx.timestamp), 'yyyy-MM-dd HH:mm'),
+          'Type': tx.type,
+          'Source': tx.source,
+          'Excluded': tx.isExcluded ? 'Yes' : 'No',
+          'Is Transaction': 'Yes'
+        });
+      });
+
+      const ws = XLSX.utils.json_to_sheet(exportData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Monthly Spending');
+      
+      const fileName = `FinTrack_Spending_${format(new Date(), 'yyyy-MM')}.xlsx`;
+      const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const base64Data = btoa(String.fromCharCode(...new Uint8Array(excelBuffer)));
+
+      if (AndroidOS.isNative()) {
+        // Native Android: Use Capacitor Filesystem
+        await Filesystem.writeFile({
+          path: fileName,
+          data: base64Data,
+          directory: Directory.Documents,
+          recursive: true
+        });
+        alert(`File saved to Documents folder: ${fileName}`);
+      } else {
+        // Web: Use browser download
+        const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+    } catch (error) {
+      console.error('Export failed:', error);
+      alert('Export failed. Please make sure the xlsx package is installed by running: npm install');
+    }
   };
 
   const tabs: ManageTab[] = ['budgets', 'alerts', 'categories', 'app'];
@@ -180,6 +318,24 @@ const Manage: React.FC<ManageProps> = ({
                     <input type="checkbox" checked={theme === 'dark'} onChange={onToggleTheme} className="sr-only peer"/>
                     <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
                   </label>
+                </div>
+
+                <div className="flex items-center justify-between pt-6 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex gap-3 items-center">
+                    <div className="w-10 h-10 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-xl flex items-center justify-center">
+                      <Download size={20} />
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">Export Data</p>
+                      <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">Download Excel Report</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleExportToExcel}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-md active:scale-95 transition-all"
+                  >
+                    Export Excel
+                  </button>
                 </div>
               </MaterialCard>
 

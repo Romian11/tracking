@@ -1,10 +1,10 @@
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Transaction, Category, Budget } from '../types';
 import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
 import {startOfMonth} from 'date-fns/startOfMonth';
-import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, Tag, AlertTriangle, CheckCircle2, Calendar, BarChart3 } from 'lucide-react';
+import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, Tag, AlertTriangle, CheckCircle2, Calendar, BarChart3, X, ChevronDown } from 'lucide-react';
 
 // Custom function to get week start from 1st of month
 function getWeekStartFromDate(date: Date): Date {
@@ -34,6 +34,15 @@ const Dashboard: React.FC<DashboardProps> = ({
                                                transactions, categories, budgets, onScanInbox, isScanning, onManualEntry, uncategorizedCount, onViewUncategorized, privacyMode, smsPermission, includeSavings
                                              }) => {
   const [budgetTab, setBudgetTab] = useState<'weekly' | 'monthly'>('weekly');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(() => {
+    const saved = localStorage.getItem('selectedCategories');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('selectedCategories', JSON.stringify(selectedCategories));
+  }, [selectedCategories]);
 
   const monthStart = startOfMonth(new Date());
   const weekStart = getWeekStartFromDate(new Date());
@@ -102,8 +111,20 @@ const Dashboard: React.FC<DashboardProps> = ({
     const weeksElapsed = Math.ceil(daysElapsed / 7);
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     
-    const dailyAverage = stats.expense / daysElapsed;
-    const weeklyAverage = stats.expense / weeksElapsed;
+    const filteredExpense = selectedCategories.length > 0
+      ? monthlyTxs
+          .filter(t => {
+            if (t.type !== 'Debit') return false;
+            if (t.isExcluded) return false;
+            if (t.categoryId === 'cat_savings' && !includeSavings) return false;
+            if (t.categoryId === 'cat_self') return false;
+            return selectedCategories.includes(t.categoryId || '');
+          })
+          .reduce((s, t) => s + t.amount, 0)
+      : 0;
+    
+    const dailyAverage = filteredExpense / daysElapsed;
+    const weeklyAverage = filteredExpense / weeksElapsed;
     const projectedMonthly = dailyAverage * daysInMonth;
 
     return {
@@ -111,9 +132,10 @@ const Dashboard: React.FC<DashboardProps> = ({
       weeklyAverage,
       projectedMonthly,
       daysElapsed,
-      weeksElapsed
+      weeksElapsed,
+      filteredExpense
     };
-  }, [stats.expense]);
+  }, [monthlyTxs, selectedCategories, includeSavings]);
 
   const displayedBudgets = useMemo(() => {
     const periodTxs = budgetTab === 'weekly' ? weeklyTxs : monthlyTxs;
@@ -129,6 +151,18 @@ const Dashboard: React.FC<DashboardProps> = ({
 
   const mask = (val: number) => privacyMode ? '₹****' : `₹${val.toLocaleString('en-IN')}`;
   const maskInt = (val: number) => privacyMode ? '₹****' : `₹${Math.round(val).toLocaleString('en-IN')}`;
+
+  const toggleCategory = (categoryId: string) => {
+    setSelectedCategories(prev => 
+      prev.includes(categoryId) 
+        ? prev.filter(id => id !== categoryId)
+        : [...prev, categoryId]
+    );
+  };
+
+  const clearCategories = () => {
+    setSelectedCategories([]);
+  };
 
   return (
       <div className="p-4 space-y-6">
@@ -146,33 +180,79 @@ const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <MaterialCard className="bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/30 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Calendar size={16} className="text-blue-500" />
-              <p className="text-[9px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider">Daily Avg</p>
-            </div>
-            <p className="text-sm font-black text-slate-800 dark:text-slate-200">{maskInt(spendingAverages.dailyAverage)}</p>
-            <p className="text-[9px] text-slate-500">{spendingAverages.daysElapsed} days</p>
-          </MaterialCard>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="font-black text-slate-800 dark:text-slate-200 text-[10px] tracking-[0.2em] uppercase">Spending Averages</h3>
+            <button
+              onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg text-[10px] font-black uppercase tracking-wider border border-blue-200 dark:border-blue-800"
+            >
+              <Tag size={12} />
+              {selectedCategories.length > 0 ? `${selectedCategories.length} Selected` : 'Filter Categories'}
+              <ChevronDown size={12} className={`transition-transform ${showCategoryDropdown ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
 
-          <MaterialCard className="bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/30 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <BarChart3 size={16} className="text-purple-500" />
-              <p className="text-[9px] font-black text-purple-600 dark:text-purple-400 uppercase tracking-wider">Weekly Avg</p>
+          {showCategoryDropdown && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-lg p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Select Categories</p>
+                {selectedCategories.length > 0 && (
+                  <button
+                    onClick={clearCategories}
+                    className="text-[10px] font-black text-red-600 dark:text-red-400 uppercase tracking-wider hover:underline"
+                  >
+                    Clear All
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {categories.map(cat => (
+                  <button
+                    key={cat.id}
+                    onClick={() => toggleCategory(cat.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all ${
+                      selectedCategories.includes(cat.id)
+                        ? 'bg-blue-600 text-white shadow-md'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <span>{cat.icon}</span>
+                    {cat.name}
+                  </button>
+                ))}
+              </div>
             </div>
-            <p className="text-sm font-black text-slate-800 dark:text-slate-200">{maskInt(spendingAverages.weeklyAverage)}</p>
-            <p className="text-[9px] text-slate-500">{spendingAverages.weeksElapsed} weeks</p>
-          </MaterialCard>
+          )}
 
-          <MaterialCard className="bg-amber-50 dark:bg-amber-900/10 border-amber-100 dark:border-amber-900/30 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <TrendingUp size={16} className="text-amber-500" />
-              <p className="text-[9px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider">Projected</p>
-            </div>
-            <p className="text-sm font-black text-slate-800 dark:text-slate-200">{maskInt(spendingAverages.projectedMonthly)}</p>
-            <p className="text-[9px] text-slate-500">Month-end</p>
-          </MaterialCard>
+          <div className="grid grid-cols-3 gap-2">
+            <MaterialCard className="bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/30 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <Calendar size={16} className="text-blue-500" />
+                <p className="text-[9px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider">Daily Avg</p>
+              </div>
+              <p className="text-sm font-black text-slate-800 dark:text-slate-200">{maskInt(spendingAverages.dailyAverage)}</p>
+              <p className="text-[9px] text-slate-500">{spendingAverages.daysElapsed} days</p>
+            </MaterialCard>
+
+            <MaterialCard className="bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/30 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <BarChart3 size={16} className="text-purple-500" />
+                <p className="text-[9px] font-black text-purple-600 dark:text-purple-400 uppercase tracking-wider">Weekly Avg</p>
+              </div>
+              <p className="text-sm font-black text-slate-800 dark:text-slate-200">{maskInt(spendingAverages.weeklyAverage)}</p>
+              <p className="text-[9px] text-slate-500">{spendingAverages.weeksElapsed} weeks</p>
+            </MaterialCard>
+
+            <MaterialCard className="bg-amber-50 dark:bg-amber-900/10 border-amber-100 dark:border-amber-900/30 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <TrendingUp size={16} className="text-amber-500" />
+                <p className="text-[9px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider">Projected</p>
+              </div>
+              <p className="text-sm font-black text-slate-800 dark:text-slate-200">{maskInt(spendingAverages.projectedMonthly)}</p>
+              <p className="text-[9px] text-slate-500">Month-end</p>
+            </MaterialCard>
+          </div>
         </div>
 
         <div className="space-y-3">
