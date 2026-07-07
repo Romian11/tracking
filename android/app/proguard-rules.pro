@@ -14,8 +14,24 @@
 
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+-keepattributes SourceFile,LineNumberTable
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Preserve xlsx library and related JavaScript code
+-keep class ** {
+    public *;
+}
+
+# Keep JavaScript interface methods
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Keep Capacitor plugins
+-keep class com.capacitorjs.** { *; }
+-keep @com.capacitorjs.core.annotation.CapacitorPlugin class * {
+    public <methods>;
+}

@@ -28,6 +28,7 @@ export interface Transaction {
   isExcluded?: boolean;
   isSeen?: boolean; // Track if the user has viewed this transaction in history
   movedToNextMonth?: boolean; // For end-of-month income handling
+  customName?: string; // User-edited transaction name
 }
 
 export interface CategorizationRule {

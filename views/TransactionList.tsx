@@ -17,11 +17,12 @@ interface TransactionListProps {
   includeSavings?: boolean;
   onMarkAllSeen?: () => void;
   onToggleMoveToNextMonth: (id: string) => void;
+  onUpdateTransactionName: (txId: string, customName: string) => void;
 }
 
 type SortBy = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc' | 'amount-desc' | 'amount-asc';
 
-const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude, onDeleteTransaction, includeSavings = false, onMarkAllSeen, onToggleMoveToNextMonth }) => {
+const TransactionList: React.FC<TransactionListProps> = ({ transactions, categories, onUpdateCategory, privacyMode, onToggleExclude, onDeleteTransaction, includeSavings = false, onMarkAllSeen, onToggleMoveToNextMonth, onUpdateTransactionName }) => {
   const [search, setSearch] = useState('');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [detailTxId, setDetailTxId] = useState<string | null>(null);
@@ -29,6 +30,9 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
   const [showSortOptions, setShowSortOptions] = useState(false);
   const [showSummary, setShowSummary] = useState(true);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
 
   const monthOptions = useMemo(() => {
     const now = new Date();
@@ -431,7 +435,9 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
                     </div>
                     <div className="max-w-[140px]">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">{t.merchant}</h4>
+                        <h4 className="font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">
+                          {t.customName || t.merchant}
+                        </h4>
                         {isNew && <span className="text-[8px] font-black bg-blue-600 text-white px-1.5 py-0.5 rounded-full shrink-0">NEW</span>}
                         {t.movedToNextMonth && <span className="text-[8px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded-full shrink-0">→ Next</span>}
                       </div>
@@ -503,12 +509,86 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
             <button onClick={() => setDetailTxId(null)} className="absolute top-6 right-6 p-2 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500">
               <X size={20} />
             </button>
-            
+
             <div className="flex flex-col items-center text-center mb-8">
               <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-[2rem] flex items-center justify-center text-4xl mb-4">
                 {categories.find(c => c.id === detailTx.categoryId)?.icon || '❓'}
               </div>
-              <h3 className="text-xl font-black text-slate-900 dark:text-slate-100">{detailTx.merchant}</h3>
+              {isEditingName && editingTxId === detailTx.id ? (
+                <input
+                  type="text"
+                  value={editingName}
+                  onChange={(e) => setEditingName(e.target.value)}
+                  onBlur={() => {
+                    if (editingName.trim()) {
+                      onUpdateTransactionName(detailTx.id, editingName.trim());
+                    }
+                    setIsEditingName(false);
+                    setEditingName('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      if (editingName.trim()) {
+                        onUpdateTransactionName(detailTx.id, editingName.trim());
+                      }
+                      setIsEditingName(false);
+                      setEditingName('');
+                    } else if (e.key === 'Escape') {
+                      setIsEditingName(false);
+                      setEditingName('');
+                    }
+                  }}
+                  className="text-xl font-black text-slate-900 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-center w-full max-w-[250px]"
+                  autoFocus
+                  style={{ userSelect: 'none' }}
+                />
+              ) : (
+                <h3
+                  className="text-xl font-black text-slate-900 dark:text-slate-100 select-none"
+                  onTouchStart={() => {
+                    const timer = setTimeout(() => {
+                      setEditingName(detailTx.customName || detailTx.merchant);
+                      setIsEditingName(true);
+                      setEditingTxId(detailTx.id);
+                    }, 500);
+                    setLongPressTimer(timer);
+                  }}
+                  onTouchEnd={() => {
+                    if (longPressTimer) {
+                      clearTimeout(longPressTimer);
+                      setLongPressTimer(null);
+                    }
+                  }}
+                  onTouchMove={() => {
+                    if (longPressTimer) {
+                      clearTimeout(longPressTimer);
+                      setLongPressTimer(null);
+                    }
+                  }}
+                  onMouseDown={() => {
+                    const timer = setTimeout(() => {
+                      setEditingName(detailTx.customName || detailTx.merchant);
+                      setIsEditingName(true);
+                      setEditingTxId(detailTx.id);
+                    }, 500);
+                    setLongPressTimer(timer);
+                  }}
+                  onMouseUp={() => {
+                    if (longPressTimer) {
+                      clearTimeout(longPressTimer);
+                      setLongPressTimer(null);
+                    }
+                  }}
+                  onMouseLeave={() => {
+                    if (longPressTimer) {
+                      clearTimeout(longPressTimer);
+                      setLongPressTimer(null);
+                    }
+                  }}
+                >
+                  {detailTx.customName || detailTx.merchant}
+                </h3>
+              )}
               <p className={`text-3xl font-black mt-2 ${detailTx.type === 'Debit' ? 'text-red-500' : 'text-emerald-500'}`}>{mask(detailTx.amount)}</p>
             </div>
 

@@ -36,13 +36,27 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [budgetTab, setBudgetTab] = useState<'weekly' | 'monthly'>('weekly');
   const [selectedCategories, setSelectedCategories] = useState<string[]>(() => {
     const saved = localStorage.getItem('selectedCategories');
-    return saved ? JSON.parse(saved) : [];
+    if (saved) {
+      return JSON.parse(saved);
+    }
+    // Default to all categories if no saved selection
+    return categories.map(c => c.id);
   });
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('selectedCategories', JSON.stringify(selectedCategories));
   }, [selectedCategories]);
+
+  // Sync selected categories with all categories when categories change
+  // This ensures new categories are included if user hasn't made a manual selection
+  useEffect(() => {
+    const saved = localStorage.getItem('selectedCategories');
+    if (!saved) {
+      // No saved selection, default to all categories
+      setSelectedCategories(categories.map(c => c.id));
+    }
+  }, [categories]);
 
   const monthStart = startOfMonth(new Date());
   const weekStart = getWeekStartFromDate(new Date());

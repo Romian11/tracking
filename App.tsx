@@ -338,9 +338,18 @@ const App: React.FC = () => {
         return [...filtered, { merchantName: tx.merchant, categoryId }];
       });
     }
+  };
 
-    setToast({ message: `Categorized all ${tx.merchant} transactions`, type: 'success' });
-    setTimeout(() => setToast(null), 2000);
+  const handleUpdateTransactionName = (txId: string, customName: string) => {
+    setTransactions(prev => {
+      const updated = prev.map(t => {
+        if (t.id === txId) {
+          return { ...t, customName };
+        }
+        return t;
+      });
+      return updated;
+    });
   };
 
   const handleMarkAllSeen = () => {
@@ -433,7 +442,7 @@ const App: React.FC = () => {
 
         <main className="flex-1 overflow-y-auto pb-24 scroll-smooth">
           {activeView === 'dashboard' && <Dashboard transactions={transactions} categories={categories} budgets={budgets} onScanInbox={() => handleScanDeviceInbox(30)} isScanning={isScanning} onManualEntry={() => setShowManualModal(true)} uncategorizedCount={transactions.filter(t => !t.categoryId && t.timestamp >= startOfMonth(new Date()).getTime()).length} onViewUncategorized={() => setActiveView('uncategorized')} privacyMode={privacyMode} smsPermission={smsPermission} includeSavings={includeSavings} />}
-          {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} onDeleteTransaction={handleDeleteTransaction} includeSavings={includeSavings} onMarkAllSeen={handleMarkAllSeen} onToggleMoveToNextMonth={handleToggleMoveToNextMonth} />}
+          {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} onDeleteTransaction={handleDeleteTransaction} includeSavings={includeSavings} onMarkAllSeen={handleMarkAllSeen} onToggleMoveToNextMonth={handleToggleMoveToNextMonth} onUpdateTransactionName={handleUpdateTransactionName} />}
           {activeView === 'uncategorized' && <UncategorizedQueue transactions={transactions.filter(t => !t.categoryId)} categories={categories} onCategorize={handleUpdateCategory} />}
           {activeView === 'manage' && (
               <Manage
