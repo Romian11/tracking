@@ -1,10 +1,11 @@
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Transaction, Category, Budget } from '../types';
 import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
 import {startOfMonth} from 'date-fns/startOfMonth';
 import {format} from 'date-fns/format';
+import {startOfDay} from 'date-fns/startOfDay';
 import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, Tag, AlertTriangle, CheckCircle2, Calendar, BarChart3, X, ChevronDown } from 'lucide-react';
 
 // Custom function to get week start from 1st of month
@@ -45,7 +46,45 @@ const Dashboard: React.FC<DashboardProps> = ({
   });
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [showTransactionSheet, setShowTransactionSheet] = useState(false);
-  const [transactionPeriod, setTransactionPeriod] = useState<'monthly' | 'weekly'>('monthly');
+  const [transactionPeriod, setTransactionPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
+  const [showWeeklyBreakdown, setShowWeeklyBreakdown] = useState(false);
+  const weeklyBreakdownRef = useRef<HTMLDivElement>(null);
+  const [showDailyBreakdown, setShowDailyBreakdown] = useState(false);
+  const dailyBreakdownRef = useRef<HTMLDivElement>(null);
+  const [selectedDayFilter, setSelectedDayFilter] = useState<Date | null>(null);
+  const [selectedWeekFilter, setSelectedWeekFilter] = useState<number | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (weeklyBreakdownRef.current && !weeklyBreakdownRef.current.contains(event.target as Node)) {
+        setShowWeeklyBreakdown(false);
+      }
+      if (dailyBreakdownRef.current && !dailyBreakdownRef.current.contains(event.target as Node)) {
+        setShowDailyBreakdown(false);
+      }
+    };
+
+    if (showWeeklyBreakdown || showDailyBreakdown) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showWeeklyBreakdown, showDailyBreakdown]);
+
+  // Auto-collapse breakdown when filter is selected
+  useEffect(() => {
+    if (selectedDayFilter !== null) {
+      setShowDailyBreakdown(false);
+    }
+  }, [selectedDayFilter]);
+
+  useEffect(() => {
+    if (selectedWeekFilter !== null) {
+      setShowWeeklyBreakdown(false);
+    }
+  }, [selectedWeekFilter]);
 
   useEffect(() => {
     localStorage.setItem('selectedCategories', JSON.stringify(selectedCategories));
@@ -182,17 +221,149 @@ const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const filteredTransactions = useMemo(() => {
-    const periodTxs = transactionPeriod === 'monthly' ? monthlyTxs : weeklyTxs;
+    const now = new Date();
+    const dayStart = startOfDay(now).getTime();
+    
+    let periodTxs: Transaction[];
+    if (transactionPeriod === 'daily') {
+      periodTxs = transactions.filter(t => t.timestamp >= dayStart);
+    } else if (transactionPeriod === 'weekly') {
+      periodTxs = weeklyTxs;
+    } else {
+      periodTxs = monthlyTxs;
+    }
+    
     return periodTxs
       .filter(t => {
         if (t.type !== 'Debit') return false;
         if (t.isExcluded) return false;
         if (t.categoryId === 'cat_savings' && !includeSavings) return false;
         if (t.categoryId === 'cat_self') return false;
-        return selectedCategories.includes(t.categoryId || '');
+        if (!selectedCategories.includes(t.categoryId || '')) return false;
+        
+        // Apply day filter
+        if (selectedDayFilter) {
+          const txDate = new Date(t.timestamp);
+          const filterDateStart = startOfDay(selectedDayFilter).getTime();
+          const filterDateEnd = new Date(selectedDayFilter);
+          filterDateEnd.setHours(23, 59, 59, 999);
+          const filterDateEndTime = filterDateEnd.getTime();
+          if (t.timestamp < filterDateStart || t.timestamp > filterDateEndTime) return false;
+        }
+        
+        // Apply week filter
+        if (selectedWeekFilter && transactionPeriod === 'monthly') {
+          const monthStart = startOfMonth(now);
+          const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+          const weekStart = new Date(monthStart);
+          weekStart.setDate(monthStart.getDate() + (selectedWeekFilter - 1) * 7);
+          const weekEnd = new Date(weekStart);
+          weekEnd.setDate(weekStart.getDate() + 6);
+          if (weekEnd.getDate() > daysInMonth) {
+            weekEnd.setDate(daysInMonth);
+          }
+          const txDate = new Date(t.timestamp);
+          if (txDate < weekStart || txDate > weekEnd) return false;
+        }
+        
+        return true;
       })
       .sort((a, b) => b.timestamp - a.timestamp);
-  }, [monthlyTxs, weeklyTxs, selectedCategories, includeSavings, transactionPeriod]);
+  }, [transactions, monthlyTxs, weeklyTxs, selectedCategories, includeSavings, transactionPeriod, selectedDayFilter, selectedWeekFilter]);
+
+  // Calculate totals for the transaction sheet
+  const periodTotal = useMemo(() => {
+    return filteredTransactions.reduce((sum, t) => sum + t.amount, 0);
+  }, [filteredTransactions]);
+
+  // Calculate weekly breakdown for monthly view
+  const weeklyBreakdown = useMemo(() => {
+    if (transactionPeriod !== 'monthly') return [];
+    
+    const now = new Date();
+    const monthStart = startOfMonth(now);
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const currentDay = now.getDate();
+    
+    // Use monthlyTxs instead of filteredTransactions to avoid recalculation when filter is applied
+    const monthTxs = monthlyTxs.filter(t => {
+      if (t.type !== 'Debit') return false;
+      if (t.isExcluded) return false;
+      if (t.categoryId === 'cat_savings' && !includeSavings) return false;
+      if (t.categoryId === 'cat_self') return false;
+      return selectedCategories.includes(t.categoryId || '');
+    });
+    
+    const weeks: { weekNum: number; start: Date; end: Date; total: number }[] = [];
+    const numWeeks = Math.ceil(daysInMonth / 7);
+    
+    for (let weekNum = 1; weekNum <= numWeeks; weekNum++) {
+      const weekStart = new Date(monthStart);
+      weekStart.setDate(monthStart.getDate() + (weekNum - 1) * 7);
+      
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 6);
+      if (weekEnd.getDate() > daysInMonth) {
+        weekEnd.setDate(daysInMonth);
+      }
+      
+      // Only show weeks that have started (week start <= current day)
+      if (weekStart.getDate() > currentDay) continue;
+      
+      const weekTxs = monthTxs.filter(t => {
+        const txDate = new Date(t.timestamp);
+        return txDate >= weekStart && txDate <= weekEnd;
+      });
+      
+      const total = weekTxs.reduce((sum, t) => sum + t.amount, 0);
+      weeks.push({ weekNum, start: weekStart, end: weekEnd, total });
+    }
+    
+    return weeks;
+  }, [monthlyTxs, selectedCategories, includeSavings, transactionPeriod]);
+
+  // Calculate daily breakdown for weekly view (past 7 days)
+  const dailyBreakdown = useMemo(() => {
+    if (transactionPeriod !== 'weekly') return [];
+    
+    const now = new Date();
+    const today = startOfDay(now).getTime();
+    
+    // Use weeklyTxs instead of filteredTransactions to avoid recalculation when filter is applied
+    const weekTxs = weeklyTxs.filter(t => {
+      if (t.type !== 'Debit') return false;
+      if (t.isExcluded) return false;
+      if (t.categoryId === 'cat_savings' && !includeSavings) return false;
+      if (t.categoryId === 'cat_self') return false;
+      return selectedCategories.includes(t.categoryId || '');
+    });
+    
+    const days: { date: Date; dayName: string; total: number }[] = [];
+    
+    // Show past 7 days (including today)
+    for (let i = 6; i >= 0; i--) {
+      const dayDate = new Date(now);
+      dayDate.setDate(now.getDate() - i);
+      
+      const dayStart = startOfDay(dayDate).getTime();
+      const dayEnd = new Date(dayDate);
+      dayEnd.setHours(23, 59, 59, 999);
+      const dayEndTime = dayEnd.getTime();
+      
+      const dayTxs = weekTxs.filter(t => {
+        return t.timestamp >= dayStart && t.timestamp <= dayEndTime;
+      });
+      
+      const total = dayTxs.reduce((sum, t) => sum + t.amount, 0);
+      days.push({ 
+        date: dayDate, 
+        dayName: format(dayDate, 'EEE'), 
+        total 
+      });
+    }
+    
+    return days;
+  }, [weeklyTxs, selectedCategories, includeSavings, transactionPeriod]);
 
   return (
       <div className="p-4 space-y-6">
@@ -256,7 +427,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           )}
 
           <div className="grid grid-cols-3 gap-2">
-            <MaterialCard className="bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('monthly'); setShowTransactionSheet(true); }}>
+            <MaterialCard className="bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('daily'); setShowTransactionSheet(true); setSelectedDayFilter(null); setSelectedWeekFilter(null); }}>
               <div className="flex items-center gap-2 mb-2">
                 <Calendar size={16} className="text-blue-500" />
                 <p className="text-[9px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider">Daily Avg</p>
@@ -265,7 +436,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               <p className="text-[9px] text-slate-500">{spendingAverages.daysElapsed} days</p>
             </MaterialCard>
 
-            <MaterialCard className="bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('weekly'); setShowTransactionSheet(true); }}>
+            <MaterialCard className="bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('weekly'); setShowTransactionSheet(true); setSelectedDayFilter(null); setSelectedWeekFilter(null); }}>
               <div className="flex items-center gap-2 mb-2">
                 <BarChart3 size={16} className="text-purple-500" />
                 <p className="text-[9px] font-black text-purple-600 dark:text-purple-400 uppercase tracking-wider">Weekly Avg</p>
@@ -274,7 +445,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               <p className="text-[9px] text-slate-500">{spendingAverages.weeksElapsed} weeks</p>
             </MaterialCard>
 
-            <MaterialCard className="bg-amber-50 dark:bg-amber-900/10 border-amber-100 dark:border-amber-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('monthly'); setShowTransactionSheet(true); }}>
+            <MaterialCard className="bg-amber-50 dark:bg-amber-900/10 border-amber-100 dark:border-amber-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('monthly'); setShowTransactionSheet(true); setSelectedDayFilter(null); setSelectedWeekFilter(null); }}>
               <div className="flex items-center gap-2 mb-2">
                 <TrendingUp size={16} className="text-amber-500" />
                 <p className="text-[9px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider">Projected</p>
@@ -403,14 +574,14 @@ const Dashboard: React.FC<DashboardProps> = ({
             <div className="bg-white dark:bg-slate-900 w-full max-md rounded-t-[2rem] p-6 shadow-2xl animate-in slide-in-from-bottom duration-300 max-h-[80vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-lg font-bold dark:text-slate-100">
-                  {transactionPeriod === 'monthly' ? 'Monthly Transactions' : 'Weekly Transactions'}
+                  {transactionPeriod === 'daily' ? 'Today\'s Transactions' : transactionPeriod === 'weekly' ? 'Weekly Transactions' : 'Monthly Transactions'}
                 </h2>
                 <button onClick={() => setShowTransactionSheet(false)} className="p-2 bg-slate-100 dark:bg-slate-800 rounded-full dark:text-slate-300">
                   <X size={20}/>
                 </button>
               </div>
               
-              <div className="flex-1 overflow-y-auto space-y-2">
+              <div className="flex-1 overflow-y-auto space-y-2 pb-4">
                 {filteredTransactions.length > 0 ? (
                   filteredTransactions.map(tx => {
                     const category = categories.find(c => c.id === tx.categoryId);
@@ -433,6 +604,96 @@ const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                 )}
               </div>
+              
+              {/* Totals Section */}
+              {filteredTransactions.length > 0 && (
+                <div className="border-t border-slate-200 dark:border-slate-700 pt-3 mt-2">
+                  {transactionPeriod === 'monthly' ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 rounded-lg border border-blue-100 dark:border-blue-800">
+                        <p className="text-xs font-black text-slate-700 dark:text-slate-300">Monthly Total</p>
+                        <p className="text-sm font-black text-blue-600 dark:text-blue-400">₹{periodTotal.toLocaleString('en-IN')}</p>
+                      </div>
+                      <button
+                        onClick={() => setShowWeeklyBreakdown(!showWeeklyBreakdown)}
+                        className="w-full flex items-center justify-center gap-2 p-2 bg-slate-100 dark:bg-slate-800 rounded-lg text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                      >
+                        <BarChart3 size={12} />
+                        {showWeeklyBreakdown ? 'Hide Weekly Breakdown' : 'View Weekly Breakdown'}
+                      </button>
+                      
+                      {showWeeklyBreakdown && (
+                        <div ref={weeklyBreakdownRef} className="mt-2 p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
+                          <h4 className="text-[9px] font-black text-slate-500 uppercase tracking-wider mb-2">Weekly Breakdown</h4>
+                          <div className="grid grid-cols-2 gap-2">
+                            {weeklyBreakdown.map(week => {
+                              const isSelected = selectedWeekFilter === week.weekNum;
+                              return (
+                                <div 
+                                  key={week.weekNum} 
+                                  onClick={() => setSelectedWeekFilter(isSelected ? null : week.weekNum)}
+                                  className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all ${isSelected ? 'bg-blue-100 dark:bg-blue-900/30 ring-2 ring-blue-500' : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
+                                >
+                                  <div className="flex flex-col">
+                                    <p className="text-[10px] font-bold text-slate-700 dark:text-slate-300">W{week.weekNum}</p>
+                                    <p className="text-[8px] text-slate-500">{format(week.start, 'dd')} - {format(week.end, 'dd')}</p>
+                                  </div>
+                                  <p className="text-xs font-black text-slate-800 dark:text-slate-200">₹{week.total.toLocaleString('en-IN')}</p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : transactionPeriod === 'weekly' ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 rounded-lg border border-blue-100 dark:border-blue-800">
+                        <p className="text-xs font-black text-slate-700 dark:text-slate-300">Weekly Total</p>
+                        <p className="text-sm font-black text-blue-600 dark:text-blue-400">₹{periodTotal.toLocaleString('en-IN')}</p>
+                      </div>
+                      <button
+                        onClick={() => setShowDailyBreakdown(!showDailyBreakdown)}
+                        className="w-full flex items-center justify-center gap-2 p-2 bg-slate-100 dark:bg-slate-800 rounded-lg text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                      >
+                        <Calendar size={12} />
+                        {showDailyBreakdown ? 'Hide Daily Breakdown' : 'View Daily Breakdown'}
+                      </button>
+                      
+                      {showDailyBreakdown && (
+                        <div ref={dailyBreakdownRef} className="mt-2 p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
+                          <h4 className="text-[9px] font-black text-slate-500 uppercase tracking-wider mb-2">Daily Breakdown</h4>
+                          <div className="grid grid-cols-2 gap-2">
+                            {dailyBreakdown.map(day => {
+                              const isSelected = selectedDayFilter && selectedDayFilter.getTime() === day.date.getTime();
+                              return (
+                                <div 
+                                  key={day.date.toISOString()} 
+                                  onClick={() => setSelectedDayFilter(isSelected ? null : day.date)}
+                                  className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all ${isSelected ? 'bg-blue-100 dark:bg-blue-900/30 ring-2 ring-blue-500' : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
+                                >
+                                  <div className="flex flex-col">
+                                    <p className="text-[10px] font-bold text-slate-700 dark:text-slate-300">{day.dayName}</p>
+                                    <p className="text-[8px] text-slate-500">{format(day.date, 'dd')}</p>
+                                  </div>
+                                  <p className="text-xs font-black text-slate-800 dark:text-slate-200">₹{day.total.toLocaleString('en-IN')}</p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between p-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 rounded-xl border border-blue-100 dark:border-blue-800">
+                      <p className="text-sm font-black text-slate-700 dark:text-slate-300">
+                        {transactionPeriod === 'daily' ? 'Today\'s Total' : 'Weekly Total'}
+                      </p>
+                      <p className="text-lg font-black text-blue-600 dark:text-blue-400">₹{periodTotal.toLocaleString('en-IN')}</p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
