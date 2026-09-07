@@ -4,6 +4,7 @@ import { Transaction, Category, Budget } from '../types';
 import { MaterialCard } from '../components/MaterialCard';
 import { BudgetProgressBar } from '../components/BudgetProgressBar';
 import {startOfMonth} from 'date-fns/startOfMonth';
+import {format} from 'date-fns/format';
 import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, Tag, AlertTriangle, CheckCircle2, Calendar, BarChart3, X, ChevronDown } from 'lucide-react';
 
 // Custom function to get week start from 1st of month
@@ -43,6 +44,8 @@ const Dashboard: React.FC<DashboardProps> = ({
     return categories.map(c => c.id);
   });
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [showTransactionSheet, setShowTransactionSheet] = useState(false);
+  const [transactionPeriod, setTransactionPeriod] = useState<'monthly' | 'weekly'>('monthly');
 
   useEffect(() => {
     localStorage.setItem('selectedCategories', JSON.stringify(selectedCategories));
@@ -178,19 +181,32 @@ const Dashboard: React.FC<DashboardProps> = ({
     setSelectedCategories([]);
   };
 
+  const filteredTransactions = useMemo(() => {
+    const periodTxs = transactionPeriod === 'monthly' ? monthlyTxs : weeklyTxs;
+    return periodTxs
+      .filter(t => {
+        if (t.type !== 'Debit') return false;
+        if (t.isExcluded) return false;
+        if (t.categoryId === 'cat_savings' && !includeSavings) return false;
+        if (t.categoryId === 'cat_self') return false;
+        return selectedCategories.includes(t.categoryId || '');
+      })
+      .sort((a, b) => b.timestamp - a.timestamp);
+  }, [monthlyTxs, weeklyTxs, selectedCategories, includeSavings, transactionPeriod]);
+
   return (
       <div className="p-4 space-y-6">
         <div className="grid grid-cols-2 gap-3">
           <div className="bg-red-600 rounded-3xl text-white p-5 shadow-lg relative overflow-hidden">
             <TrendingDown className="absolute top-2 right-2 text-white/20" size={40} />
             <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1">Spend (Month)</p>
-            <h2 className="text-2xl font-black">{mask(stats.expense)}</h2>
+            <h2 className="text-xl font-black">{mask(stats.expense)}</h2>
           </div>
 
           <div className="bg-emerald-600 rounded-3xl text-white p-5 shadow-lg relative overflow-hidden">
             <TrendingUp className="absolute top-2 right-2 text-white/20" size={40} />
             <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mb-1">Income (Month)</p>
-            <h2 className="text-2xl font-black">{mask(stats.income)}</h2>
+            <h2 className="text-xl font-black">{mask(stats.income)}</h2>
           </div>
         </div>
 
@@ -240,7 +256,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           )}
 
           <div className="grid grid-cols-3 gap-2">
-            <MaterialCard className="bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/30 p-4">
+            <MaterialCard className="bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('monthly'); setShowTransactionSheet(true); }}>
               <div className="flex items-center gap-2 mb-2">
                 <Calendar size={16} className="text-blue-500" />
                 <p className="text-[9px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider">Daily Avg</p>
@@ -249,7 +265,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               <p className="text-[9px] text-slate-500">{spendingAverages.daysElapsed} days</p>
             </MaterialCard>
 
-            <MaterialCard className="bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/30 p-4">
+            <MaterialCard className="bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('weekly'); setShowTransactionSheet(true); }}>
               <div className="flex items-center gap-2 mb-2">
                 <BarChart3 size={16} className="text-purple-500" />
                 <p className="text-[9px] font-black text-purple-600 dark:text-purple-400 uppercase tracking-wider">Weekly Avg</p>
@@ -258,7 +274,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               <p className="text-[9px] text-slate-500">{spendingAverages.weeksElapsed} weeks</p>
             </MaterialCard>
 
-            <MaterialCard className="bg-amber-50 dark:bg-amber-900/10 border-amber-100 dark:border-amber-900/30 p-4">
+            <MaterialCard className="bg-amber-50 dark:bg-amber-900/10 border-amber-100 dark:border-amber-900/30 p-4 cursor-pointer" onClick={() => { setTransactionPeriod('monthly'); setShowTransactionSheet(true); }}>
               <div className="flex items-center gap-2 mb-2">
                 <TrendingUp size={16} className="text-amber-500" />
                 <p className="text-[9px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider">Projected</p>
@@ -380,6 +396,46 @@ const Dashboard: React.FC<DashboardProps> = ({
             )}
           </div>
         </section>
+
+        {/* Transaction Bottom Sheet */}
+        {showTransactionSheet && (
+          <div className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-sm flex items-end justify-center" onClick={() => setShowTransactionSheet(false)}>
+            <div className="bg-white dark:bg-slate-900 w-full max-md rounded-t-[2rem] p-6 shadow-2xl animate-in slide-in-from-bottom duration-300 max-h-[80vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-lg font-bold dark:text-slate-100">
+                  {transactionPeriod === 'monthly' ? 'Monthly Transactions' : 'Weekly Transactions'}
+                </h2>
+                <button onClick={() => setShowTransactionSheet(false)} className="p-2 bg-slate-100 dark:bg-slate-800 rounded-full dark:text-slate-300">
+                  <X size={20}/>
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto space-y-2">
+                {filteredTransactions.length > 0 ? (
+                  filteredTransactions.map(tx => {
+                    const category = categories.find(c => c.id === tx.categoryId);
+                    return (
+                      <div key={tx.id} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-xl">
+                        <div className="flex items-center gap-3">
+                          <span className="text-xl">{category?.icon || '💳'}</span>
+                          <div>
+                            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{tx.customName || tx.merchant}</p>
+                            <p className="text-[10px] text-slate-500">{format(new Date(tx.timestamp), 'MMM dd, yyyy')}</p>
+                          </div>
+                        </div>
+                        <p className="text-sm font-black text-slate-800 dark:text-slate-200">₹{tx.amount.toLocaleString('en-IN')}</p>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="text-center py-10 text-slate-400 text-sm">
+                    No transactions found for selected categories
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
   );
 };

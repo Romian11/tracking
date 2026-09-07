@@ -25,6 +25,23 @@
     public *;
 }
 
+# Keep XLSX/SheetJS library specifically
+-keep class com.sheetjs.** { *; }
+-keep class org.apache.poi.** { *; }
+-keep class org.openxmlformats.** { *; }
+
+# Keep all JavaScript-related code for Capacitor WebView
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Keep React Native bridge
+-keep class com.facebook.react.** { *; }
+
+# Keep all utility classes that might be used by XLSX
+-keep class **.R$* { *; }
+-keep class **.R { *; }
+
 # Keep JavaScript interface methods
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

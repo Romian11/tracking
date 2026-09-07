@@ -23,8 +23,16 @@ export default defineConfig(({ mode }) => {
         minify: false,
         rollupOptions: {
           output: {
-            manualChunks: undefined
+            manualChunks: undefined,
+            // Preserve XLSX library to prevent tree-shaking issues
+            globals: {
+              xlsx: 'XLSX'
+            }
           }
+        },
+        // Ensure XLSX is not optimized away
+        optimizeDeps: {
+          include: ['xlsx']
         }
       }
     };
