@@ -6,6 +6,7 @@ import { BudgetProgressBar } from '../components/BudgetProgressBar';
 import {startOfMonth} from 'date-fns/startOfMonth';
 import {format} from 'date-fns/format';
 import {startOfDay} from 'date-fns/startOfDay';
+import {subDays} from 'date-fns/subDays';
 import { TrendingDown, TrendingUp, ChevronRight, Loader2, Database, Tag, AlertTriangle, CheckCircle2, Calendar, BarChart3, X, ChevronDown } from 'lucide-react';
 
 // Custom function to get week start from 1st of month
@@ -101,7 +102,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   }, [categories]);
 
   const monthStart = startOfMonth(new Date());
-  const weekStart = getWeekStartFromDate(new Date());
+  const weekStart = startOfDay(subDays(new Date(), 6));
 
   const monthlyTxs = useMemo(() => transactions.filter(t => t.timestamp >= monthStart.getTime()), [transactions, monthStart]);
   const weeklyTxs = useMemo(() => transactions.filter(t => t.timestamp >= weekStart.getTime()), [transactions, weekStart]);

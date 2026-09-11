@@ -1,7 +1,13 @@
 # FinTrack - Android APK Setup Complete ✅
 
 Your React tracking app has been successfully transformed into an Android APK project using Capacitor.
-
+npm run build
+npx cap sync android
+$env:KEYSTORE_PASSWORD = "12345678"
+$env:KEY_ALIAS = "fintrack"
+$env:KEY_PASSWORD = "12345678"
+cd android
+.\gradlew.bat assembleRelease
 ## 🚀 Quick Start (Choose One)
 
 ### Option 1: Fastest - Double-click Build Script (Windows)
