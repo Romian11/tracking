@@ -14,11 +14,11 @@ import {
   LineChart,
   Line
 } from 'recharts';
-import startOfMonth from 'date-fns/startOfMonth';
-import subMonths from 'date-fns/subMonths';
-import addMonths from 'date-fns/addMonths';
-import subDays from 'date-fns/subDays';
-import format from 'date-fns/format';
+import { startOfMonth } from 'date-fns/startOfMonth';
+import { subMonths } from 'date-fns/subMonths';
+import { addMonths } from 'date-fns/addMonths';
+import { subDays } from 'date-fns/subDays';
+import { format } from 'date-fns/format';
 import { TrendingUp, TrendingDown, ArrowRightLeft, BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface AnalyticsProps {
@@ -419,4 +419,4 @@ const Analytics: React.FC<AnalyticsProps> = ({ transactions, categories, privacy
   );
 };
 
-export default Analytics;
+export default React.memo(Analytics);

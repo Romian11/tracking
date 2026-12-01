@@ -20,10 +20,15 @@ export default defineConfig(({ mode }) => {
         }
       },
       build: {
-        minify: false,
+        minify: 'esbuild',
         rollupOptions: {
           output: {
-            manualChunks: undefined,
+            manualChunks: {
+              'vendor': ['react', 'react-dom'],
+              'charts': ['recharts'],
+              'utils': ['date-fns'],
+              'xlsx': ['xlsx']
+            },
             // Preserve XLSX library to prevent tree-shaking issues
             globals: {
               xlsx: 'XLSX'

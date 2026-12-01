@@ -29,12 +29,16 @@ android {
         debug {
             applicationIdSuffix ".debug"
             versionNameSuffix "-debug"
-        }
-        release {
+            debuggable true
             minifyEnabled false
             shrinkResources false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
+            debuggable false
         }
     }
 }

@@ -11,7 +11,9 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 0
     }
-  }
+  },
+  // Optimize asset sync by excluding unnecessary files
+  includePlugins: []
 };
 
 export default config;

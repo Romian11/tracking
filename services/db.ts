@@ -15,7 +15,9 @@ const STORAGE_KEYS = {
 };
 
 const logOp = (op: string, key: string, data?: any) => {
-  console.debug(`[DB] ${op} - ${key}`, data ? `(Size: ${JSON.stringify(data).length} bytes)` : '');
+  if (import.meta.env.DEV) {
+    console.debug(`[DB] ${op} - ${key}`, data ? `(Size: ${JSON.stringify(data).length} bytes)` : '');
+  }
 };
 
 export const DB = {
@@ -23,13 +25,15 @@ export const DB = {
     logOp('READ', STORAGE_KEYS.TRANSACTIONS);
     const raw = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS) || '[]';
     const parsed = JSON.parse(raw);
-    parsed.forEach((tx: any, i: number) => {
-      if (typeof tx.timestamp === 'string') {
-        console.warn(`[DB] Transaction ${i} timestamp is string: ${tx.timestamp}`);
-      } else {
-        console.log(`[DB] Transaction ${i} timestamp: ${tx.timestamp} (${new Date(tx.timestamp).toISOString()})`);
-      }
-    });
+    if (import.meta.env.DEV) {
+      parsed.forEach((tx: any, i: number) => {
+        if (typeof tx.timestamp === 'string') {
+          console.warn(`[DB] Transaction ${i} timestamp is string: ${tx.timestamp}`);
+        } else {
+          console.log(`[DB] Transaction ${i} timestamp: ${tx.timestamp} (${new Date(tx.timestamp).toISOString()})`);
+        }
+      });
+    }
     return parsed;
   },
   

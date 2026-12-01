@@ -20,6 +20,26 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
+# Capacitor - Keep all Capacitor plugins and bridge
+-keep class com.capacitorjs.** { *; }
+-keep @com.capacitorjs.core.annotation.CapacitorPlugin class * {
+    public <methods>;
+}
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * {
+    public <methods>;
+}
+
+# Keep JavaScript interface methods for WebView
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Keep WebView JavaScript bridge
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
 # Preserve xlsx library and related JavaScript code
 -keep class ** {
     public *;
@@ -30,25 +50,27 @@
 -keep class org.apache.poi.** { *; }
 -keep class org.openxmlformats.** { *; }
 
-# Keep all JavaScript-related code for Capacitor WebView
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
-
-# Keep React Native bridge
+# Keep React Native bridge (if used)
 -keep class com.facebook.react.** { *; }
 
 # Keep all utility classes that might be used by XLSX
 -keep class **.R$* { *; }
 -keep class **.R { *; }
 
-# Keep JavaScript interface methods
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
+# Keep AndroidX components
+-keep class androidx.** { *; }
+-dontwarn androidx.**
+
+# Keep Kotlin coroutines
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keepclassmembernames class kotlinx.** {
+    volatile <fields>;
 }
 
-# Keep Capacitor plugins
--keep class com.capacitorjs.** { *; }
--keep @com.capacitorjs.core.annotation.CapacitorPlugin class * {
-    public <methods>;
-}
+# Optimization
+-optimizationpasses 5
+-dontusemixedcaseclassnames
+-dontskipnonpubliclibraryclasses
+-dontpreverify
+-verbose

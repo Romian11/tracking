@@ -54,13 +54,17 @@ export async function sendSystemNotification(
     critical = false
 ) {
   if (!Capacitor.isNativePlatform()) {
-    console.info(`[Notification Fallback] ${title}: ${body}`);
+    if (import.meta.env.DEV) {
+      console.info(`[Notification Fallback] ${title}: ${body}`);
+    }
     return;
   }
 
   const now = Date.now();
   if (!critical && now - lastNotifTime < NOTIF_THROTTLE_MS) {
-    console.debug('[Notifications] Throttled:', title);
+    if (import.meta.env.DEV) {
+      console.debug('[Notifications] Throttled:', title);
+    }
     return;
   }
 

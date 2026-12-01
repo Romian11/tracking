@@ -9,7 +9,7 @@ interface BudgetProgressBarProps {
   isGoal?: boolean; // If true, exceeding is positive (emerald), else it's negative (red)
 }
 
-export const BudgetProgressBar: React.FC<BudgetProgressBarProps> = ({ current, limit, label, color, isGoal = false }) => {
+export const BudgetProgressBar: React.FC<BudgetProgressBarProps> = React.memo(({ current, limit, label, color, isGoal = false }) => {
   const percentage = Math.min((current / limit) * 100, 100);
   const isOver = current > limit;
   const exceededBy = current - limit;
@@ -40,4 +40,4 @@ export const BudgetProgressBar: React.FC<BudgetProgressBarProps> = ({ current, l
       </div>
     </div>
   );
-};
+});

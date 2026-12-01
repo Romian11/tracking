@@ -19,18 +19,26 @@ class AndroidOSBridge {
   private listeners: SmsListener[] = [];
 
   constructor() {
-    console.info("[Bridge] Initializing AndroidOSBridge...");
+    if (import.meta.env.DEV) {
+      console.info("[Bridge] Initializing AndroidOSBridge...");
+    }
     (window as any).onNativeSms = (body: string, systemTimestamp?: number) => {
-      console.log(`[Bridge] NATIVE EVENT: Incoming SMS received. Timestamp: ${systemTimestamp}`);
+      if (import.meta.env.DEV) {
+        console.log(`[Bridge] NATIVE EVENT: Incoming SMS received. Timestamp: ${systemTimestamp}`);
+      }
       this.handleIncomingSms(body, systemTimestamp);
     };
   }
 
   public subscribeToSms(callback: SmsListener) {
-    console.debug("[Bridge] New component subscribed to SMS events.");
+    if (import.meta.env.DEV) {
+      console.debug("[Bridge] New component subscribed to SMS events.");
+    }
     this.listeners.push(callback);
     return () => {
-      console.debug("[Bridge] Component unsubscribed from SMS events.");
+      if (import.meta.env.DEV) {
+        console.debug("[Bridge] Component unsubscribed from SMS events.");
+      }
       this.listeners = this.listeners.filter(l => l !== callback);
     };
   }
@@ -38,14 +46,20 @@ class AndroidOSBridge {
   private handleIncomingSms(body: string, systemTimestamp?: number) {
     const parsed = parseSms(body, systemTimestamp);
     if (parsed) {
-      console.log("[Bridge] Dispatching parsed transaction to", this.listeners.length, "listeners.");
+      if (import.meta.env.DEV) {
+        console.log("[Bridge] Dispatching parsed transaction to", this.listeners.length, "listeners.");
+      }
       // Prefer provider/system timestamp for time-of-day. The parser may already correct the date portion.
       const normalized = normalizeEpochMillis(systemTimestamp);
       const finalTimestamp = normalized || Date.now();
-      console.log(`[Bridge] Timestamp used: ${finalTimestamp} (${new Date(finalTimestamp).toISOString()})`);
+      if (import.meta.env.DEV) {
+        console.log(`[Bridge] Timestamp used: ${finalTimestamp} (${new Date(finalTimestamp).toISOString()})`);
+      }
       this.listeners.forEach(listener => listener(body, parsed, finalTimestamp));
     } else {
-      console.debug("[Bridge] SMS received but parser returned null (not a transaction).");
+      if (import.meta.env.DEV) {
+        console.debug("[Bridge] SMS received but parser returned null (not a transaction).");
+      }
     }
   }
 
@@ -55,22 +69,30 @@ class AndroidOSBridge {
    */
   public async queryInbox(startTime?: number): Promise<{body: string, parsed: any, timestamp: number}[]> {
     const native = (window as any).AndroidInterface;
-    console.info(`[Bridge] Requesting SMS Inbox query${startTime ? ' from ' + new Date(startTime).toLocaleDateString() : ''}...`);
+    if (import.meta.env.DEV) {
+      console.info(`[Bridge] Requesting SMS Inbox query${startTime ? ' from ' + new Date(startTime).toLocaleDateString() : ''}...`);
+    }
 
     if (native && typeof native.getSmsInbox === 'function') {
       try {
         const jsonString = native.getSmsInbox();
-        console.debug("[Bridge] Received JSON payload from AndroidInterface.");
+        if (import.meta.env.DEV) {
+          console.debug("[Bridge] Received JSON payload from AndroidInterface.");
+        }
         const messages: (string | NativeSms)[] = JSON.parse(jsonString);
 
-        console.log(`[Bridge] Processing ${messages.length} system messages.`);
+        if (import.meta.env.DEV) {
+          console.log(`[Bridge] Processing ${messages.length} system messages.`);
+        }
 
         return messages
             .map(msg => {
               const body = typeof msg === 'string' ? msg : msg.body;
               const rawDate = typeof msg === 'string' ? Date.now() : msg.date;
               const systemDate = normalizeEpochMillis(rawDate) || Date.now();
-              console.log(`[Bridge] Provider date: ${rawDate} -> normalized: ${systemDate} -> ${new Date(systemDate).toISOString()}`);
+              if (import.meta.env.DEV) {
+                console.log(`[Bridge] Provider date: ${rawDate} -> normalized: ${systemDate} -> ${new Date(systemDate).toISOString()}`);
+              }
 
               const parsed = parseSms(body, systemDate);
               if (!parsed) return null;
@@ -93,14 +115,18 @@ class AndroidOSBridge {
         return [];
       }
     } else {
-      console.warn("[Bridge] AndroidInterface.getSmsInbox is not available. Native environment check failed.");
+      if (import.meta.env.DEV) {
+        console.warn("[Bridge] AndroidInterface.getSmsInbox is not available. Native environment check failed.");
+      }
     }
     return [];
   }
 
   public isNative(): boolean {
     const check = typeof (window as any).AndroidInterface !== 'undefined';
-    console.debug(`[Bridge] Native Environment Check: ${check}`);
+    if (import.meta.env.DEV) {
+      console.debug(`[Bridge] Native Environment Check: ${check}`);
+    }
     return check;
   }
 }

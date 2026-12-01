@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 import {subDays} from 'date-fns/subDays';
 import {startOfMonth} from 'date-fns/startOfMonth';
 import {startOfWeek} from 'date-fns/startOfWeek';
-import React, { useState, useEffect, useCallback, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 
 // Custom function to get week start from 1st of month
 function getWeekStartFromDate(date: Date): Date {
@@ -81,6 +81,7 @@ const App: React.FC = () => {
   const [theme, setTheme] = useState<'light' | 'dark'>(DB.getTheme());
   const [toast, setToast] = useState<{message: string, type: 'info' | 'success' | 'alert'} | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // --- Modals State ---
   const [showManualModal, setShowManualModal] = useState(false);
@@ -164,7 +165,8 @@ const App: React.FC = () => {
             sendSystemNotification(newNotif.title, newNotif.message, true); // Force bypass throttle for critical budget alerts
 
             setToast({ message: newNotif.title, type: 'alert' });
-            setTimeout(() => setToast(null), 4000);
+            if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+            toastTimeoutRef.current = setTimeout(() => setToast(null), 4000);
           }
         }
       });
@@ -199,7 +201,9 @@ const App: React.FC = () => {
           isSeen: false
         };
         (newTx as any).signature = parsed.signature;
-        console.log(`[App] Created realtime transaction: timestamp=${newTx.timestamp} (${new Date(newTx.timestamp).toISOString()}) merchant=${parsed.merchant}`);
+        if (import.meta.env.DEV) {
+          console.log(`[App] Created realtime transaction: timestamp=${newTx.timestamp} (${new Date(newTx.timestamp).toISOString()}) merchant=${parsed.merchant}`);
+        }
 
         checkBudgetAlerts(newTx, prev);
 
@@ -213,7 +217,8 @@ const App: React.FC = () => {
           message: categoryId ? `Auto-Categorized: ₹${parsed.amount} @ ${parsed.merchant}` : `New SMS: ₹${parsed.amount}`,
           type: categoryId ? 'success' : 'info'
         });
-        setTimeout(() => setToast(null), 3500);
+        if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+        toastTimeoutRef.current = setTimeout(() => setToast(null), 3500);
 
         return [newTx, ...prev];
       });
@@ -263,7 +268,9 @@ const App: React.FC = () => {
               isSeen: false
             };
             (tx as any).signature = parsed.signature;
-            console.log(`[App] Synced transaction: timestamp=${tx.timestamp} (${new Date(tx.timestamp).toISOString()}) merchant=${parsed.merchant}`);
+            if (import.meta.env.DEV) {
+              console.log(`[App] Synced transaction: timestamp=${tx.timestamp} (${new Date(tx.timestamp).toISOString()}) merchant=${parsed.merchant}`);
+            }
             newBatch.push(tx);
           }
         });
@@ -274,7 +281,8 @@ const App: React.FC = () => {
           message: `Read ${totalProcessed} msgs. Added ${newlyAdded} new transactions.`,
           type: newlyAdded > 0 ? 'success' : 'info'
         });
-        setTimeout(() => setToast(null), 5000);
+        if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+        toastTimeoutRef.current = setTimeout(() => setToast(null), 5000);
 
         return combined;
       });
@@ -288,22 +296,39 @@ const App: React.FC = () => {
     DB.saveTheme(theme);
   }, [theme]);
 
-  // Persistent Storage Sync
-  useEffect(() => { DB.saveTransactions(transactions); }, [transactions]);
-  useEffect(() => { DB.saveCategories(categories); }, [categories]);
-  useEffect(() => { DB.saveRules(rules); }, [rules]);
-  useEffect(() => { DB.saveBudgets(budgets); }, [budgets]);
-  useEffect(() => { DB.saveNotifications(notifications); }, [notifications]);
-  useEffect(() => { DB.saveSmsPermission(smsPermission); }, [smsPermission]);
-  useEffect(() => { DB.saveAlerts(alertHistory); }, [alertHistory]);
-  useEffect(() => { DB.saveIncludeSavings(includeSavings); }, [includeSavings]);
+  // Persistent Storage Sync - Batched with debounce
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      DB.saveTransactions(transactions);
+      DB.saveCategories(categories);
+      DB.saveRules(rules);
+      DB.saveBudgets(budgets);
+      DB.saveNotifications(notifications);
+      DB.saveSmsPermission(smsPermission);
+      DB.saveAlerts(alertHistory);
+      DB.saveIncludeSavings(includeSavings);
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [transactions, categories, rules, budgets, notifications, smsPermission, alertHistory, includeSavings]);
+
+  // Cleanup toast timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleToggleMoveToNextMonth = (txId: string) => {
     setTransactions(prev => {
       const updated = prev.map(t => {
         if (t.id === txId && t.type === 'Credit') {
           const newState = !t.movedToNextMonth;
-          console.log(`[App] Toggle move to next month for ${t.merchant} ₹${t.amount}: ${t.movedToNextMonth} → ${newState}`);
+          if (import.meta.env.DEV) {
+            console.log(`[App] Toggle move to next month for ${t.merchant} ₹${t.amount}: ${t.movedToNextMonth} → ${newState}`);
+          }
           return { ...t, movedToNextMonth: newState };
         }
         return t;
@@ -355,19 +380,22 @@ const App: React.FC = () => {
   const handleMarkAllSeen = () => {
     setTransactions(prev => prev.map(t => ({ ...t, isSeen: true })));
     setToast({ message: "All marked as viewed", type: "success" });
-    setTimeout(() => setToast(null), 1500);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = setTimeout(() => setToast(null), 1500);
   };
 
   const toggleExcludeTransaction = (id: string) => {
     setTransactions(prev => prev.map(t => t.id === id ? { ...t, isExcluded: !t.isExcluded, isSeen: true } : t));
     setToast({ message: "Transaction exclusion updated", type: "info" });
-    setTimeout(() => setToast(null), 2000);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = setTimeout(() => setToast(null), 2000);
   };
 
   const handleDeleteTransaction = (id: string) => {
     setTransactions(prev => prev.filter(t => t.id !== id));
     setToast({ message: "Transaction deleted", type: "info" });
-    setTimeout(() => setToast(null), 2000);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = setTimeout(() => setToast(null), 2000);
   };
 
   const handleManualSubmit = () => {
@@ -396,7 +424,8 @@ const App: React.FC = () => {
     setManualMerchant('');
     setManualCategoryId(null);
     setToast({ message: 'Transaction Logged', type: 'success' });
-    setTimeout(() => setToast(null), 2000);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = setTimeout(() => setToast(null), 2000);
   };
 
   const unreadNotifs = notifications.filter(n => !n.read).length;

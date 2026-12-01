@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Transaction, Category } from '../types';
 import { format, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 import { startOfMonth } from 'date-fns/startOfMonth';
@@ -33,6 +33,15 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, categor
   const [editingName, setEditingName] = useState('');
   const [isEditingName, setIsEditingName] = useState(false);
   const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
+
+  // Cleanup long press timer on unmount
+  useEffect(() => {
+    return () => {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+      }
+    };
+  }, [longPressTimer]);
 
   const monthOptions = useMemo(() => {
     const now = new Date();
@@ -658,4 +667,4 @@ const DetailRow = ({ icon, label, value }: { icon: React.ReactNode, label: strin
   </div>
 );
 
-export default TransactionList;
+export default React.memo(TransactionList);

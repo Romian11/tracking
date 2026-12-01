@@ -491,4 +491,4 @@ const Manage: React.FC<ManageProps> = ({
   );
 };
 
-export default Manage;
+export default React.memo(Manage);

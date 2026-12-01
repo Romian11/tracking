@@ -101,8 +101,8 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [categories]);
 
-  const monthStart = startOfMonth(new Date());
-  const weekStart = startOfDay(subDays(new Date(), 6));
+  const monthStart = useMemo(() => startOfMonth(new Date()), []);
+  const weekStart = useMemo(() => startOfDay(subDays(new Date(), 6)), []);
 
   const monthlyTxs = useMemo(() => transactions.filter(t => t.timestamp >= monthStart.getTime()), [transactions, monthStart]);
   const weeklyTxs = useMemo(() => transactions.filter(t => t.timestamp >= weekStart.getTime()), [transactions, weekStart]);
@@ -111,16 +111,20 @@ const Dashboard: React.FC<DashboardProps> = ({
     const monthTxs = transactions.filter(t => t.timestamp >= monthStart.getTime());
     const currentMonth = monthStart.toLocaleDateString();
     
-    console.log(`[Dashboard] Calculating for ${currentMonth}`);
-    console.log(`[Dashboard] Total transactions: ${transactions.length}`);
-    console.log(`[Dashboard] Month transactions: ${monthTxs.length}`);
+    if (import.meta.env.DEV) {
+      console.log(`[Dashboard] Calculating for ${currentMonth}`);
+      console.log(`[Dashboard] Total transactions: ${transactions.length}`);
+      console.log(`[Dashboard] Month transactions: ${monthTxs.length}`);
+    }
     
     const movedTransactions = transactions.filter(t => 
       t.type === 'Credit' && 
       t.movedToNextMonth && 
       !t.isExcluded
     );
-    console.log(`[Dashboard] Moved transactions found: ${movedTransactions.length}`);
+    if (import.meta.env.DEV) {
+      console.log(`[Dashboard] Moved transactions found: ${movedTransactions.length}`);
+    }
     
     const calc = (txs: Transaction[], type: 'Debit' | 'Credit') => {
       return txs
@@ -702,4 +706,4 @@ const Dashboard: React.FC<DashboardProps> = ({
   );
 };
 
-export default Dashboard;
+export default React.memo(Dashboard);

@@ -7,7 +7,7 @@ interface MaterialCardProps {
   onClick?: () => void;
 }
 
-export const MaterialCard: React.FC<MaterialCardProps> = ({ children, className = '', onClick }) => {
+export const MaterialCard: React.FC<MaterialCardProps> = React.memo(({ children, className = '', onClick }) => {
   return (
     <div 
       onClick={onClick}
@@ -16,4 +16,4 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({ children, className 
       {children}
     </div>
   );
-};
+});
