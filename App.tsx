@@ -41,6 +41,10 @@ import {
 import { DB } from './services/db';
 import { AndroidOS } from './services/androidSystem';
 import { ensureNotificationPermission, sendSystemNotification } from './services/notificationService';
+import { ingestTransaction, smsCandidate } from './services/transactionIngestion';
+import { parseSms } from './services/smsParser';
+import { parseHdfcEmail } from './services/hdfcEmailParser';
+import { syncGmail, disconnectGmail, saveGmailCheckpoint } from './services/gmail';
 
 // --- Views ---
 import Dashboard from './views/Dashboard';
@@ -81,6 +85,8 @@ const App: React.FC = () => {
   const [theme, setTheme] = useState<'light' | 'dark'>(DB.getTheme());
   const [toast, setToast] = useState<{message: string, type: 'info' | 'success' | 'alert'} | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [gmailBusy, setGmailBusy] = useState(false);
+  const [gmailMessage, setGmailMessage] = useState('');
   const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // --- Modals State ---
@@ -96,7 +102,11 @@ const App: React.FC = () => {
 
   // --- Initialization ---
   useEffect(() => {
-    setTransactions(DB.getTransactions());
+    setTransactions(DB.getTransactions().map(tx => {
+      if (!tx.rawSms || tx.reference) return tx;
+      const parsed = parseSms(tx.rawSms, tx.timestamp);
+      return parsed ? { ...tx, reference: parsed.reference, accountSuffix: parsed.accountSuffix, bank: parsed.bank, transactionDate: parsed.transactionDate } : tx;
+    }));
     setCategories(DB.getCategories());
     setRules(DB.getRules());
     setBudgets(DB.getBudgets());
@@ -104,6 +114,17 @@ const App: React.FC = () => {
 
     // Request notification permissions at startup
     ensureNotificationPermission();
+  }, []);
+
+  useEffect(() => {
+    const native = (window as any).AndroidInterface;
+    const refresh = () => {
+      if (native && typeof native.hasSmsPermission === 'function') setSmsPermission(native.hasSmsPermission());
+    };
+    (window as any).onSmsPermissionResult = (granted: boolean) => setSmsPermission(granted);
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => { window.removeEventListener('focus', refresh); delete (window as any).onSmsPermissionResult; };
   }, []);
 
   const checkBudgetAlerts = useCallback((newTx: Transaction, currentTxs: Transaction[]) => {
@@ -182,25 +203,10 @@ const App: React.FC = () => {
       if (!smsPermission || !parsed) return;
 
       setTransactions(prev => {
-        const isDuplicate = prev.some(t => (t as any).signature === parsed.signature);
-        if (isDuplicate) return prev;
-
-        const userRule = rules.find(r => r.merchantName.toLowerCase() === parsed.merchant.toLowerCase());
-        const categoryId = userRule ? userRule.categoryId : (parsed.suggestedCategoryId || null);
-
-        const newTx: Transaction = {
-          id: crypto.randomUUID(),
-          amount: parsed.amount,
-          merchant: parsed.merchant,
-          timestamp: systemTimestamp || Date.now(),
-          source: parsed.source,
-          type: parsed.type,
-          rawSms: body,
-          categoryId: categoryId,
-          isExcluded: false,
-          isSeen: false
-        };
-        (newTx as any).signature = parsed.signature;
+        const result = ingestTransaction(prev, smsCandidate(body, parsed, systemTimestamp || Date.now()), rules);
+        if (result.status !== 'added' || !result.transaction) return result.transactions;
+        const newTx = result.transaction;
+        const categoryId = newTx.categoryId;
         if (import.meta.env.DEV) {
           console.log(`[App] Created realtime transaction: timestamp=${newTx.timestamp} (${new Date(newTx.timestamp).toISOString()}) merchant=${parsed.merchant}`);
         }
@@ -220,20 +226,20 @@ const App: React.FC = () => {
         if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
         toastTimeoutRef.current = setTimeout(() => setToast(null), 3500);
 
-        return [newTx, ...prev];
+        return result.transactions;
       });
     });
 
     return () => unsubscribe();
   }, [smsPermission, rules, checkBudgetAlerts]);
 
-  const handleScanDeviceInbox = async (days: number = 30) => {
+  const handleScanDeviceInbox = async (days: number = 30, manageScanning = true) => {
     if (!smsPermission) {
       setShowPermissionDialog(true);
       return;
     }
 
-    setIsScanning(true);
+    if (manageScanning) setIsScanning(true);
     const scanBoundary = subDays(new Date(), days).getTime();
 
     try {
@@ -242,40 +248,17 @@ const App: React.FC = () => {
       setTransactions(prev => {
         let totalProcessed = 0;
         let newlyAdded = 0;
-        const newBatch: Transaction[] = [];
+        let combined = prev;
 
         discovered.forEach(({ body, parsed, timestamp }) => {
           totalProcessed++;
 
-          const isDuplicate = prev.some(t => (t as any).signature === parsed.signature) ||
-              newBatch.some(t => (t as any).signature === parsed.signature);
-
-          if (!isDuplicate) {
-            newlyAdded++;
-            const userRule = rules.find(r => r.merchantName.toLowerCase() === parsed.merchant.toLowerCase());
-            const categoryId = userRule ? userRule.categoryId : (parsed.suggestedCategoryId || null);
-
-            const tx: Transaction = {
-              id: crypto.randomUUID(),
-              amount: parsed.amount,
-              merchant: parsed.merchant,
-              timestamp: timestamp,
-              source: parsed.source,
-              type: parsed.type,
-              rawSms: body,
-              categoryId: categoryId,
-              isExcluded: false,
-              isSeen: false
-            };
-            (tx as any).signature = parsed.signature;
-            if (import.meta.env.DEV) {
-              console.log(`[App] Synced transaction: timestamp=${tx.timestamp} (${new Date(tx.timestamp).toISOString()}) merchant=${parsed.merchant}`);
-            }
-            newBatch.push(tx);
-          }
+          const result = ingestTransaction(combined, smsCandidate(body, parsed, timestamp), rules);
+          combined = result.transactions;
+          if (result.status === 'added') newlyAdded++;
         });
 
-        const combined = [...newBatch, ...prev].sort((a, b) => b.timestamp - a.timestamp);
+        combined = [...combined].sort((a, b) => b.timestamp - a.timestamp);
 
         setToast({
           message: `Read ${totalProcessed} msgs. Added ${newlyAdded} new transactions.`,
@@ -287,8 +270,63 @@ const App: React.FC = () => {
         return combined;
       });
     } finally {
+      if (manageScanning) setIsScanning(false);
+    }
+  };
+
+  const handleGmailSync = async () => {
+    if (gmailBusy) return 'Gmail sync is already running.';
+    setGmailBusy(true);
+    setGmailMessage('Connecting and scanning Gmail…');
+    try {
+      const syncResult = await syncGmail(transactions);
+      const messages = syncResult.messages || [];
+      const candidates = messages.map(m => parseHdfcEmail(m.body, m.id, m.receivedAt)).filter((c): c is NonNullable<typeof c> => c !== null);
+      setTransactions(prev => {
+        let updated = prev;
+        let added = 0, linked = 0, conflicts = 0;
+        for (const candidate of candidates) {
+          const result = ingestTransaction(updated, candidate, rules);
+          updated = result.transactions;
+          if (result.status === 'added') added++;
+          if (result.status === 'linked') linked++;
+          if (result.status === 'conflict') conflicts++;
+        }
+        const sorted = [...updated].sort((a, b) => b.timestamp - a.timestamp);
+        // Persist transactions before advancing the checkpoint so an interrupted sync can be retried safely.
+        DB.saveTransactions(sorted);
+        if (syncResult.account && syncResult.startedAt) saveGmailCheckpoint(syncResult.account, syncResult.startedAt);
+        setGmailMessage(`Added ${added}, linked ${linked}, ${conflicts} conflicting. ${messages.length - candidates.length} unrecognized.`);
+        return sorted;
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Gmail sync failed.';
+      setGmailMessage(message);
+      return message;
+    }
+    finally { setGmailBusy(false); }
+  };
+
+  const handleHomeSync = async () => {
+    setIsScanning(true);
+    try {
+      await handleScanDeviceInbox(30, false);
+      const error = await handleGmailSync();
+      if (error) {
+        setToast({ message: `Gmail: ${error}`, type: 'alert' });
+        if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+        toastTimeoutRef.current = setTimeout(() => setToast(null), 5000);
+      }
+    } finally {
       setIsScanning(false);
     }
+  };
+
+  const handleGmailDisconnect = async () => {
+    setGmailBusy(true);
+    try { await disconnectGmail(); setGmailMessage('Gmail access disconnected. Imported transactions remain.'); }
+    catch (error) { setGmailMessage(error instanceof Error ? error.message : 'Could not disconnect Gmail.'); }
+    finally { setGmailBusy(false); }
   };
 
   useLayoutEffect(() => {
@@ -470,7 +508,7 @@ const App: React.FC = () => {
         </header>
 
         <main className="flex-1 overflow-y-auto pb-24 scroll-smooth">
-          {activeView === 'dashboard' && <Dashboard transactions={transactions} categories={categories} budgets={budgets} onScanInbox={() => handleScanDeviceInbox(30)} isScanning={isScanning} onManualEntry={() => setShowManualModal(true)} uncategorizedCount={transactions.filter(t => !t.categoryId && t.timestamp >= startOfMonth(new Date()).getTime()).length} onViewUncategorized={() => setActiveView('uncategorized')} privacyMode={privacyMode} smsPermission={smsPermission} includeSavings={includeSavings} />}
+          {activeView === 'dashboard' && <Dashboard transactions={transactions} categories={categories} budgets={budgets} onScanInbox={handleHomeSync} isScanning={isScanning} onManualEntry={() => setShowManualModal(true)} uncategorizedCount={transactions.filter(t => !t.categoryId && t.timestamp >= startOfMonth(new Date()).getTime()).length} onViewUncategorized={() => setActiveView('uncategorized')} privacyMode={privacyMode} smsPermission={smsPermission} includeSavings={includeSavings} />}
           {activeView === 'transactions' && <TransactionList transactions={transactions} categories={categories} onUpdateCategory={handleUpdateCategory} privacyMode={privacyMode} onToggleExclude={toggleExcludeTransaction} onDeleteTransaction={handleDeleteTransaction} includeSavings={includeSavings} onMarkAllSeen={handleMarkAllSeen} onToggleMoveToNextMonth={handleToggleMoveToNextMonth} onUpdateTransactionName={handleUpdateTransactionName} />}
           {activeView === 'uncategorized' && <UncategorizedQueue transactions={transactions.filter(t => !t.categoryId)} categories={categories} onCategorize={handleUpdateCategory} />}
           {activeView === 'manage' && (
@@ -488,12 +526,16 @@ const App: React.FC = () => {
                   onToggleTheme={() => setTheme(prev => prev === 'light' ? 'dark' : 'light')}
                   smsPermission={smsPermission}
                   onToggleSmsPermission={() => {
-                    setSmsPermission(!smsPermission);
-                    if (!smsPermission) ensureNotificationPermission();
+                    if (!smsPermission) setShowPermissionDialog(true);
+                    else setToast({ message: 'To revoke SMS access, use Android app permissions.', type: 'info' });
                   }}
                   notifications={notifications}
                   onMarkRead={(id) => setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n))}
                   onDeepScan={() => handleScanDeviceInbox(90)}
+                  onGmailSync={handleGmailSync}
+                  onGmailDisconnect={handleGmailDisconnect}
+                  gmailBusy={gmailBusy}
+                  gmailMessage={gmailMessage}
                   includeSavings={includeSavings}
                   onToggleIncludeSavings={() => setIncludeSavings(!includeSavings)}
                   activeTab={manageTab}
@@ -604,8 +646,7 @@ const App: React.FC = () => {
                 <div className="flex flex-col w-full gap-3">
                   <button
                       onClick={() => {
-                        requestSmsPermission();      // 🔴 THIS triggers Android popup
-                        setSmsPermission(true);      // your app-level flag
+                        requestSmsPermission();
                         setShowPermissionDialog(false);
                       }}
                       className="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-500/20 active:scale-95 transition-all"

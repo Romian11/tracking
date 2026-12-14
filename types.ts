@@ -2,6 +2,28 @@
 export type TransactionSource = 'UPI' | 'Bank' | 'Cash';
 export type TransactionType = 'Debit' | 'Credit';
 
+export interface AlertProvenance {
+  channel: 'sms' | 'email';
+  sourceId: string;
+  receivedAt: number;
+}
+
+export interface TransactionCandidate {
+  amount: number;
+  merchant: string;
+  source: TransactionSource;
+  type: TransactionType;
+  receivedAt: number;
+  transactionDate?: string;
+  reference?: string;
+  accountSuffix?: string;
+  bank?: string;
+  alert: AlertProvenance;
+  signature?: string;
+  suggestedCategoryId?: string;
+  rawSms?: string;
+}
+
 export interface Category {
   id: string;
   name: string;
@@ -29,6 +51,12 @@ export interface Transaction {
   isSeen?: boolean; // Track if the user has viewed this transaction in history
   movedToNextMonth?: boolean; // For end-of-month income handling
   customName?: string; // User-edited transaction name
+  signature?: string;
+  transactionDate?: string;
+  reference?: string;
+  accountSuffix?: string;
+  bank?: string;
+  alerts?: AlertProvenance[];
 }
 
 export interface CategorizationRule {

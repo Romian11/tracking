@@ -9,6 +9,10 @@ interface ParsedTransaction {
   type: TransactionType;
   signature: string;
   suggestedCategoryId?: string;
+  reference?: string;
+  accountSuffix?: string;
+  bank?: string;
+  transactionDate?: string;
 }
 
 /**
@@ -200,12 +204,20 @@ export function parseSms(body: string, systemTimestamp?: number): ParsedTransact
     source = 'UPI';
   }
   
+  const hdfc = /hdfc\s*bank/i.test(cleanBody);
+  const ref = cleanBody.match(/\b(?:upi\s+transaction\s+reference\s+no\.?|ref(?:erence)?(?:\s*(?:no|number))?\.?)\s*[:#-]?\s*(\d{8,})\b/i)?.[1];
+  const accountSuffix = cleanBody.match(/(?:a\/c|account)\s*(?:ending|no\.?|number)?\s*[*xX\s-]*(\d{4})\b/i)?.[1];
+  const dateMatch = cleanBody.match(/\bon\s+(\d{1,2})[\/-](\d{1,2})[\/-](\d{2}|\d{4})\b/i);
+  const transactionDate = dateMatch ? `${dateMatch[3].length === 2 ? '20' + dateMatch[3] : dateMatch[3]}-${dateMatch[2].padStart(2, '0')}-${dateMatch[1].padStart(2, '0')}` : undefined;
+  const hdfcRecipient = hdfc ? cleanBody.match(/\bto\s+([^\r\n]+?)(?=\s+on\s+\d|\r?\n|$)/i)?.[1]?.trim() : undefined;
+  if (hdfcRecipient) merchant = hdfcRecipient;
   return { 
     amount, 
     merchant, 
     source, 
     type, 
     signature: generateSignature(cleanBody, amount, merchant),
-    suggestedCategoryId: findCategoryByKeywords(merchant, cleanBody, type)
+    suggestedCategoryId: findCategoryByKeywords(merchant, cleanBody, type),
+    reference: ref, accountSuffix, transactionDate, bank: hdfc ? 'HDFC' : undefined
   };
 }

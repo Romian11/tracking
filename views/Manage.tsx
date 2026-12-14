@@ -29,6 +29,10 @@ interface ManageProps {
   notifications: AppNotification[];
   onMarkRead: (id: string) => void;
   onDeepScan?: () => void;
+  onGmailSync: () => void;
+  onGmailDisconnect: () => void;
+  gmailBusy: boolean;
+  gmailMessage: string;
   includeSavings: boolean;
   onToggleIncludeSavings: () => void;
   activeTab?: ManageTab;
@@ -37,7 +41,7 @@ interface ManageProps {
 }
 
 const Manage: React.FC<ManageProps> = ({
-                                         categories, budgets, onUpdateBudgets, onAddCategory, onDeleteCategory, privacyMode, onTogglePrivacy, theme, onToggleTheme, smsPermission, onToggleSmsPermission, notifications, onMarkRead, onDeepScan, includeSavings, onToggleIncludeSavings, transactions,
+                                         categories, budgets, onUpdateBudgets, onAddCategory, onDeleteCategory, privacyMode, onTogglePrivacy, theme, onToggleTheme, smsPermission, onToggleSmsPermission, notifications, onMarkRead, onDeepScan, onGmailSync, onGmailDisconnect, gmailBusy, gmailMessage, includeSavings, onToggleIncludeSavings, transactions,
                                          activeTab = 'budgets', onTabChange
                                        }) => {
   const [showAddCatModal, setShowAddCatModal] = useState(false);
@@ -234,10 +238,19 @@ const Manage: React.FC<ManageProps> = ({
                     {AndroidOS.isNative() ? "Native Verified" : "System Simulator"}
                   </h2>
                 </div>
-                <p className="text-white/70 text-xs">Privacy-first deterministic logic. No cloud synchronization.</p>
+                <p className="text-white/70 text-xs">Transactions are processed on this device.</p>
               </header>
 
               <MaterialCard className="p-6 space-y-6 shadow-xl">
+                <div className="space-y-3">
+                  <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">HDFC Gmail alerts</p>
+                  <p className="text-xs text-slate-500">Connect Gmail to sync alerts. Google grants read access to your mailbox; FinTrack processes matching alerts on this device.</p>
+                  <div className="flex gap-2">
+                    <button disabled={gmailBusy} onClick={onGmailSync} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold disabled:opacity-50">{gmailBusy ? 'Working…' : 'Connect / Sync'}</button>
+                    <button disabled={gmailBusy} onClick={onGmailDisconnect} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-bold disabled:opacity-50">Disconnect</button>
+                  </div>
+                  {gmailMessage && <p role="status" className="text-xs text-slate-500">{gmailMessage}</p>}
+                </div>
                 <div className="flex items-center justify-between">
                   <div className="flex gap-3 items-center">
                     <div className={`w-10 h-10 ${privacyMode ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'} rounded-xl flex items-center justify-center transition-colors`}>
